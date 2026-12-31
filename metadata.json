@@ -1,0 +1,6 @@
+{
+  "name": "Mon Frigo",
+  "description": "Application de gestion de réfrigérateur (analyse et implémentation des fonctionnalités restantes)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

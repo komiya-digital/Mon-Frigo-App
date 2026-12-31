@@ -1,0 +1,277 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp && val <= request.time;
+    }
+
+    function isOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidUnit(val) {
+      return val in ['G', 'ML', 'PIECE', 'CUILLERE'];
+    }
+
+    function isValidCategory(val) {
+      return val in [
+        'LEGUMES', 'FRUITS', 'VIANDES', 'POISSONS',
+        'LAITIERS', 'FECULENTS', 'CONDIMENTS', 'BOISSONS', 'AUTRES'
+      ];
+    }
+
+    function isValidGoal(val) {
+      return val in ['MUSCLE_GAIN', 'WEIGHT_LOSS', 'MAINTENANCE'];
+    }
+
+    function isValidGender(val) {
+      return val in ['MALE', 'FEMALE'];
+    }
+
+    function isValidActivityLevel(val) {
+      return val in ['SEDENTARY', 'LIGHT', 'MODERATE', 'ACTIVE', 'VERY_ACTIVE'];
+    }
+
+    function isValidLocation(val) {
+      return val in ['FRIDGE', 'PANTRY', 'FREEZER'];
+    }
+
+    function isValidItemStatus(val) {
+      return val in ['AVAILABLE', 'CONSUMED', 'WASTED'];
+    }
+
+    function isValidMealType(val) {
+      return val in ['LUNCH', 'DINNER'];
+    }
+
+    function isValidEpochDay(val) {
+      return val is int && val >= 10000 && val <= 100000;
+    }
+
+    // --- Entity Validators (Projected Post-Write State) ---
+
+    function isValidUserProfile(data, userId) {
+      let allowedKeys = [
+        'userId', 'displayName', 'email', 'goal', 'weightKg', 'heightCm', 'age',
+        'gender', 'activityLevel', 'notificationsEnabled', 'reminderHour',
+        'reminderMinute', 'darkMode', 'onboardingCompleted', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'displayName', 'goal', 'weightKg', 'heightCm', 'age',
+        'gender', 'activityLevel', 'notificationsEnabled', 'reminderHour',
+        'reminderMinute', 'darkMode', 'onboardingCompleted', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isValidString(data.displayName, 1, 80)
+      && (!( 'email' in data ) || isValidString(data.email, 0, 254))
+      && isValidGoal(data.goal)
+      && data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 350
+      && data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 260
+      && data.age is int && data.age >= 10 && data.age <= 120
+      && isValidGender(data.gender)
+      && isValidActivityLevel(data.activityLevel)
+      && data.notificationsEnabled is bool
+      && data.reminderHour is int && data.reminderHour >= 0 && data.reminderHour <= 23
+      && data.reminderMinute is int && data.reminderMinute >= 0 && data.reminderMinute <= 59
+      && data.darkMode is bool
+      && data.onboardingCompleted is bool
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFridgeItem(data, userId) {
+      let allowedKeys = [
+        'userId', 'ingredientId', 'customName', 'quantity', 'unit', 'location',
+        'addedDateEpochDay', 'expirationDateEpochDay', 'status', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'customName', 'quantity', 'unit', 'location',
+        'addedDateEpochDay', 'expirationDateEpochDay', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isOptionalString(data, 'ingredientId', 1, 100)
+      && isValidString(data.customName, 1, 120)
+      && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+      && isValidUnit(data.unit)
+      && isValidLocation(data.location)
+      && isValidEpochDay(data.addedDateEpochDay)
+      && isValidEpochDay(data.expirationDateEpochDay)
+      && isValidItemStatus(data.status)
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidShoppingItem(data, userId) {
+      let allowedKeys = [
+        'userId', 'ingredientId', 'customName', 'quantity', 'unit',
+        'category', 'bought', 'sourceRecipeId', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'customName', 'quantity', 'unit',
+        'category', 'bought', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isOptionalString(data, 'ingredientId', 1, 100)
+      && isOptionalString(data, 'sourceRecipeId', 1, 100)
+      && isValidString(data.customName, 1, 120)
+      && data.quantity is number && data.quantity > 0 && data.quantity <= 100000
+      && isValidUnit(data.unit)
+      && isValidCategory(data.category)
+      && data.bought is bool
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMealPlan(data, userId) {
+      let allowedKeys = [
+        'userId', 'planDateEpochDay', 'mealType', 'recipeId',
+        'servings', 'completed', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys)
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isValidEpochDay(data.planDateEpochDay)
+      && isValidMealType(data.mealType)
+      && isValidString(data.recipeId, 1, 100)
+      && data.servings is int && data.servings >= 1 && data.servings <= 20
+      && data.completed is bool
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMealLog(data, userId) {
+      let allowedKeys = [
+        'userId', 'recipeId', 'title', 'logDateEpochDay', 'calories',
+        'proteinsG', 'carbsG', 'fatsG', 'rescuedUrgentCount', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'title', 'logDateEpochDay', 'calories',
+        'proteinsG', 'carbsG', 'fatsG', 'rescuedUrgentCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isOptionalString(data, 'recipeId', 1, 100)
+      && isValidString(data.title, 1, 150)
+      && isValidEpochDay(data.logDateEpochDay)
+      && data.calories is int && data.calories >= 0 && data.calories <= 10000
+      && data.proteinsG is number && data.proteinsG >= 0 && data.proteinsG <= 1000
+      && data.carbsG is number && data.carbsG >= 0 && data.carbsG <= 1000
+      && data.fatsG is number && data.fatsG >= 0 && data.fatsG <= 1000
+      && data.rescuedUrgentCount is int && data.rescuedUrgentCount >= 0 && data.rescuedUrgentCount <= 100
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    // --- Per-User Private Cloud Space ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'goal', 'weightKg', 'heightCm', 'age',
+          'gender', 'activityLevel', 'notificationsEnabled', 'reminderHour',
+          'reminderMinute', 'darkMode', 'onboardingCompleted', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+
+      match /fridge_items/{itemId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(itemId) && isValidFridgeItem(incoming(), userId);
+        allow update: if isOwner(userId)
+          && isValidFridgeItem(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ingredientId', 'customName', 'quantity', 'unit', 'location',
+            'addedDateEpochDay', 'expirationDateEpochDay', 'status', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+
+      match /shopping_items/{itemId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(itemId) && isValidShoppingItem(incoming(), userId);
+        allow update: if isOwner(userId)
+          && isValidShoppingItem(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'ingredientId', 'customName', 'quantity', 'unit',
+            'category', 'bought', 'sourceRecipeId', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+
+      match /meal_plans/{planId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(planId) && isValidMealPlan(incoming(), userId);
+        allow update: if isOwner(userId)
+          && isValidMealPlan(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'planDateEpochDay', 'mealType', 'recipeId', 'servings', 'completed', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+
+      match /meal_logs/{logId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) && isValidMealLog(incoming(), userId);
+        allow update: if isOwner(userId)
+          && isValidMealLog(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'recipeId', 'title', 'logDateEpochDay', 'calories',
+            'proteinsG', 'carbsG', 'fatsG', 'rescuedUrgentCount', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // --- Default Deny Catch-All ---
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

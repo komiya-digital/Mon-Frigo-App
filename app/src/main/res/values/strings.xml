@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Mon Frigo</string>
+    <string name="nav_home">Accueil</string>
+    <string name="nav_inventory">Stock</string>
+    <string name="nav_recipes">Recettes</string>
+    <string name="nav_planner">Planning</string>
+    <string name="nav_shopping">Courses</string>
+    <string name="nav_profile">Profil</string>
+    <string name="notif_channel_name">Rappels de péremption</string>
+    <string name="notif_channel_desc">Alertes quotidiennes pour les aliments à consommer rapidement</string>
+    <string name="notif_title">Alerte anti-gaspillage</string>
+    <string name="auth_google_button">Continuer avec Google</string>
+    <string name="auth_sign_out">Se déconnecter</string>
+    <string name="auth_cloud_synced">Espace cloud sécurisé</string>
+    <string name="splash_tagline">Cuisine fraîche • Zéro gaspillage</string>
+</resources>

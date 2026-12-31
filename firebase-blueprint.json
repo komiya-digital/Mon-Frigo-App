@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "UserProfile": {
+      "description": "Personal profile, nutrition settings, and preferences for a signed-in Mon Frigo user.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true, "description": "Owner Firebase Auth UID" },
+        "displayName": { "type": "string", "required": true, "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "required": false, "maxLength": 254 },
+        "goal": { "type": "string", "required": true, "enum": ["MUSCLE_GAIN", "WEIGHT_LOSS", "MAINTENANCE"] },
+        "weightKg": { "type": "number", "required": true, "min": 20, "max": 350 },
+        "heightCm": { "type": "number", "required": true, "min": 80, "max": 260 },
+        "age": { "type": "integer", "required": true, "min": 10, "max": 120 },
+        "gender": { "type": "string", "required": true, "enum": ["MALE", "FEMALE"] },
+        "activityLevel": { "type": "string", "required": true, "enum": ["SEDENTARY", "LIGHT", "MODERATE", "ACTIVE", "VERY_ACTIVE"] },
+        "notificationsEnabled": { "type": "boolean", "required": true },
+        "reminderHour": { "type": "integer", "required": true, "min": 0, "max": 23 },
+        "reminderMinute": { "type": "integer", "required": true, "min": 0, "max": 59 },
+        "darkMode": { "type": "boolean", "required": true },
+        "onboardingCompleted": { "type": "boolean", "required": true },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "FridgeItem": {
+      "description": "Food item stored in the user's personal fridge, pantry, or freezer.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "ingredientId": { "type": "string", "required": false, "minLength": 1, "maxLength": 100 },
+        "customName": { "type": "string", "required": true, "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number", "required": true, "minExclusive": 0, "max": 100000 },
+        "unit": { "type": "string", "required": true, "enum": ["G", "ML", "PIECE", "CUILLERE"] },
+        "location": { "type": "string", "required": true, "enum": ["FRIDGE", "PANTRY", "FREEZER"] },
+        "addedDateEpochDay": { "type": "integer", "required": true, "min": 10000, "max": 100000 },
+        "expirationDateEpochDay": { "type": "integer", "required": true, "min": 10000, "max": 100000 },
+        "status": { "type": "string", "required": true, "enum": ["AVAILABLE", "CONSUMED", "WASTED"] },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "ShoppingItem": {
+      "description": "Item on the user's personal grocery list.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "ingredientId": { "type": "string", "required": false, "minLength": 1, "maxLength": 100 },
+        "customName": { "type": "string", "required": true, "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": "number", "required": true, "minExclusive": 0, "max": 100000 },
+        "unit": { "type": "string", "required": true, "enum": ["G", "ML", "PIECE", "CUILLERE"] },
+        "category": { "type": "string", "required": true, "enum": ["LEGUMES", "FRUITS", "VIANDES", "POISSONS", "LAITIERS", "FECULENTS", "CONDIMENTS", "BOISSONS", "AUTRES"] },
+        "bought": { "type": "boolean", "required": true },
+        "sourceRecipeId": { "type": "string", "required": false, "minLength": 1, "maxLength": 100 },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "MealPlan": {
+      "description": "Scheduled meal entry for a specific epoch day and meal type.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "planDateEpochDay": { "type": "integer", "required": true, "min": 10000, "max": 100000 },
+        "mealType": { "type": "string", "required": true, "enum": ["LUNCH", "DINNER"] },
+        "recipeId": { "type": "string", "required": true, "minLength": 1, "maxLength": 100 },
+        "servings": { "type": "integer", "required": true, "min": 1, "max": 20 },
+        "completed": { "type": "boolean", "required": true },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "MealLog": {
+      "description": "Consumed meal nutrition and anti-waste rescue log.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "recipeId": { "type": "string", "required": false, "minLength": 1, "maxLength": 100 },
+        "title": { "type": "string", "required": true, "minLength": 1, "maxLength": 150 },
+        "logDateEpochDay": { "type": "integer", "required": true, "min": 10000, "max": 100000 },
+        "calories": { "type": "integer", "required": true, "min": 0, "max": 10000 },
+        "proteinsG": { "type": "number", "required": true, "min": 0, "max": 1000 },
+        "carbsG": { "type": "number", "required": true, "min": 0, "max": 1000 },
+        "fatsG": { "type": "number", "required": true, "min": 0, "max": 1000 },
+        "rescuedUrgentCount": { "type": "integer", "required": true, "min": 0, "max": 100 },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "entity": "UserProfile",
+      "access": "owner"
+    },
+    "/users/{userId}/fridge_items/{itemId}": {
+      "entity": "FridgeItem",
+      "access": "owner"
+    },
+    "/users/{userId}/shopping_items/{itemId}": {
+      "entity": "ShoppingItem",
+      "access": "owner"
+    },
+    "/users/{userId}/meal_plans/{planId}": {
+      "entity": "MealPlan",
+      "access": "owner"
+    },
+    "/users/{userId}/meal_logs/{logId}": {
+      "entity": "MealLog",
+      "access": "owner"
+    }
+  }
+}
