@@ -54,8 +54,10 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "type=release" >> "$GITHUB_OUTPUT"
+            echo "Mode RELEASE détecté (secrets de signature présents)."
           else
             echo "type=debug" >> "$GITHUB_OUTPUT"
+            echo "Mode DEBUG (test) : aucun secret de signature trouvé."
           fi
 
       - name: Prepare Release Keystore
@@ -79,7 +81,19 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          echo "=== Empreinte SHA-1 (à ajouter dans Firebase pour Google Sign-In) ==="
           keytool -list -v -keystore "${{ github.workspace }}/debug.keystore" -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
+
+      - name: Restore google-services.json (if provided via secret)
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\n\r ' | base64 --decode > "${{ github.workspace }}/app/google-services.json"
+          elif [ ! -f "${{ github.workspace }}/app/google-services.json" ]; then
+            echo "::error::app/google-services.json manquant ! Ajoutez-le via le secret GOOGLE_SERVICES_JSON_BASE64 (ou directement dans app/ si votre dépôt est privé)."
+            exit 1
+          fi
 
       - name: Build APK
         env:
