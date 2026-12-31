@@ -45,10 +45,8 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             echo "type=release" >> "$GITHUB_OUTPUT"
-            echo "Mode RELEASE détecté (secrets de signature présents)."
           else
             echo "type=debug" >> "$GITHUB_OUTPUT"
-            echo "Mode DEBUG (test) : aucun secret de signature trouvé."
           fi
 
       - name: Prepare Release Keystore
@@ -72,7 +70,6 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
-          echo "=== Empreinte SHA-1 (à ajouter dans Firebase pour Google Sign-In) ==="
           keytool -list -v -keystore "${{ github.workspace }}/debug.keystore" -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
 
       - name: Build APK
