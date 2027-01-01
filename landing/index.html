@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mon Frigo — Cuisine fraîche, zéro gaspillage &amp; nutrition</title>
+  <meta name="description" content="Gérez votre stock alimentaire, découvrez 100 recettes africaines & fusion adaptées à votre frigo, planifiez vos repas et suivez vos objectifs nutritionnels. Paiement simple via Wave & Orange Money." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#">
+        <img src="assets/app-icon.jpg" alt="Logo Mon Frigo" />
+        <span class="brand-name">Mon Frigo</span>
+      </a>
+      <nav class="nav-links" aria-label="Navigation principale">
+        <a href="#fonctionnalites">Fonctionnalités</a>
+        <a href="#recettes">Recettes</a>
+        <a href="#tarifs">Tarifs</a>
+        <a href="#paiement">Paiement</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="#tarifs">Essayer 7 jours</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="pill">Application Android · Zéro gaspillage</span>
+          <h1>Cuisinez avec ce que vous avez, <span>sans gaspiller</span>.</h1>
+          <p>
+            <strong>Mon Frigo</strong> suit vos aliments avant péremption, vous recommande parmi
+            <strong>100 recettes africaines, ouest-africaines et fusion</strong> adaptées à votre stock,
+            et vous aide à atteindre vos objectifs nutritionnels au quotidien.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#tarifs">Découvrir les formules</a>
+            <a class="btn btn-outline" href="#fonctionnalites">Voir comment ça marche</a>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-card">
+              <strong>100</strong>
+              <span>Recettes structurées</span>
+            </div>
+            <div class="stat-card">
+              <strong>7 jours</strong>
+              <span>Essai Premium gratuit</span>
+            </div>
+            <div class="stat-card">
+              <strong>500 F</strong>
+              <span>Dès / semaine</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-frame">
+            <img src="assets/hero-kitchen.jpg" alt="Cuisine fraîche et équilibrée avec Mon Frigo" />
+          </div>
+          <div class="floating-card bottom-left">
+            <div class="icon-dot">✓</div>
+            <div>
+              <strong>Catalogue 100 % hors ligne</strong>
+              <small>Synchronisation cloud sécurisée inclus</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="fonctionnalites" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="pill">Tout ce dont votre cuisine a besoin</span>
+          <h2>Simple au quotidien, pensé pour vos réalités</h2>
+          <p>
+            Du stock à l'assiette, chaque fonctionnalité vous fait gagner du temps, économiser votre budget
+            et mieux manger chaque semaine.
+          </p>
+        </div>
+
+        <div class="features-grid">
+          <article class="card">
+            <div class="feature-icon">🧊</div>
+            <h3>Stock &amp; alertes péremption</h3>
+            <p>Suivez frigo, congélateur et placard avec des rappels quotidiens avant que vos produits ne s'abîment. <strong>Gratuit à vie.</strong></p>
+          </article>
+          <article class="card">
+            <div class="feature-icon">🍲</div>
+            <h3>100 recettes africaines &amp; fusion</h3>
+            <p>Cuisine ivoirienne, ouest-africaine, internationale et healthy classée en « Prêts à cuisiner », « Presque prêts » et « À découvrir ».</p>
+          </article>
+          <article class="card">
+            <div class="feature-icon">🛒</div>
+            <h3>Liste de courses intelligente</h3>
+            <p>Ajoutez en un clic les ingrédients manquants d'une recette ou de votre semaine et transférez vos achats dans le stock.</p>
+          </article>
+          <article class="card">
+            <div class="feature-icon">📅</div>
+            <h3>Planning hebdo automatique</h3>
+            <p><em>Premium</em> — Générez 7 jours de repas variés en priorité anti-gaspi tout en respectant les quantités réellement disponibles.</p>
+          </article>
+          <article class="card">
+            <div class="feature-icon">📊</div>
+            <h3>Objectifs calories &amp; macros</h3>
+            <p><em>Premium</em> — Calcul personnalisé de vos besoins (protéines, glucides, lipides) selon votre poids, taille, âge et objectif.</p>
+          </article>
+          <article class="card">
+            <div class="feature-icon">🔒</div>
+            <h3>Espace privé &amp; hors ligne</h3>
+            <p>Connexion Google sécurisée, données strictement isolées par compte et consultation fluide du catalogue même sans internet.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recipes -->
+    <section id="recettes" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="pill pill-warning">Priorité cuisine ivoirienne &amp; ouest-africaine</span>
+          <h2>Des plats réels avec valeurs nutritionnelles vérifiées</h2>
+          <p>
+            Chaque recette inclut ses ingrédients exacts, portions, temps de préparation, budget,
+            calories, protéines, glucides et lipides calculés à partir de tables nutritionnelles fiables.
+          </p>
+        </div>
+
+        <div class="recipes-grid">
+          <article class="recipe-card">
+            <img src="assets/recipe-bowl.jpg" alt="Bowls équilibrés et fusion healthy" />
+            <div class="recipe-body">
+              <span class="pill">Fusion &amp; Healthy</span>
+              <h3>Bowls protéinés &amp; plats rapides</h3>
+              <p>Parfaits pour vos journées chargées, avec un score de correspondance basé sur votre stock réel.</p>
+            </div>
+          </article>
+          <article class="recipe-card">
+            <img src="assets/recipe-med.jpg" alt="Plats traditionnels revisités et équilibrés" />
+            <div class="recipe-body">
+              <span class="pill pill-warning">Tradition &amp; Afrique de l'Ouest</span>
+              <h3>Classiques ivoiriens &amp; régionaux</h3>
+              <p>Attiéké, kedjenou, mafé, thiéboudienne, sauces locales et variantes modernes allégées.</p>
+            </div>
+          </article>
+          <article class="recipe-card">
+            <img src="assets/recipe-omelette.jpg" alt="Repas express du quotidien anti-gaspi" />
+            <div class="recipe-body">
+              <span class="pill pill-blue">Petit budget</span>
+              <h3>Recettes express anti-gaspi</h3>
+              <p>Utilisez en priorité les aliments urgents et évitez les répétitions grâce à l'historique des repas.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing -->
+    <section id="tarifs" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="pill">Tarifs transparents en FCFA</span>
+          <h2>Commencez gratuitement, évoluez à votre rythme</h2>
+          <p>
+            Le stock et les recettes de base restent <strong>gratuits pour toujours</strong>.
+            Activez votre <strong>essai découverte Premium de 7 jours</strong> directement dans l'application.
+          </p>
+        </div>
+
+        <div class="pricing-grid">
+          <article class="plan-card">
+            <span class="pill pill-warning">Petit budget</span>
+            <h3>Hebdomadaire</h3>
+            <div><span class="price">500 FCFA</span> <span class="period">/ 7 jours</span></div>
+            <ul class="plan-features">
+              <li>Planning hebdo automatique</li>
+              <li>Suivi détaillé des macros</li>
+              <li>Renouvellement cumulatif</li>
+              <li>Paiement Wave / Orange Money</li>
+            </ul>
+            <a class="btn btn-outline btn-block" href="#paiement">Choisir</a>
+          </article>
+
+          <article class="plan-card popular">
+            <span class="pill">Populaire</span>
+            <h3>Mensuel</h3>
+            <div><span class="price">1 500 FCFA</span> <span class="period">/ 30 jours</span></div>
+            <ul class="plan-features">
+              <li>Toutes les fonctions Premium</li>
+              <li>Planning varié selon le stock</li>
+              <li>Calories &amp; macros personnalisés</li>
+              <li>Rappels avant expiration</li>
+            </ul>
+            <a class="btn btn-primary btn-block" href="#paiement">Choisir Mensuel</a>
+          </article>
+
+          <article class="plan-card">
+            <span class="pill pill-blue">-11 %</span>
+            <h3>Trimestriel</h3>
+            <div><span class="price">4 000 FCFA</span> <span class="period">/ 90 jours</span></div>
+            <ul class="plan-features">
+              <li>3 mois d'accès Premium complet</li>
+              <li>Idéal pour une vraie routine</li>
+              <li>Renouvellement sans perte</li>
+              <li>Support prioritaire inclus</li>
+            </ul>
+            <a class="btn btn-outline btn-block" href="#paiement">Choisir</a>
+          </article>
+
+          <article class="plan-card">
+            <span class="pill">Meilleure valeur</span>
+            <h3>Annuel</h3>
+            <div><span class="price">12 000 FCFA</span> <span class="period">/ 365 jours</span></div>
+            <ul class="plan-features">
+              <li>1 000 FCFA / mois seulement</li>
+              <li>12 mois de tranquillité totale</li>
+              <li>Historique complet &amp; alertes</li>
+              <li>Mises à jour incluses</li>
+            </ul>
+            <a class="btn btn-outline btn-block" href="#paiement">Choisir Annuel</a>
+          </article>
+        </div>
+
+        <p style="text-align:center;margin-top:22px;color:var(--text-muted);font-size:0.94rem;">
+          <strong>Gratuit permanent (0 FCFA)</strong> : gestion du stock, alertes péremption, courses et recettes de base.
+          &nbsp;•&nbsp;
+          <strong>Essai découverte (0 FCFA / 7 jours)</strong> : activable manuellement une fois par compte.
+        </p>
+      </div>
+    </section>
+
+    <!-- Payment Flow -->
+    <section id="paiement" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="pill">Wave &amp; Orange Money</span>
+          <h2>Un paiement simple, local et vérifié</h2>
+          <p>Pas besoin de carte bancaire internationale : tout se fait avec vos moyens de paiement locaux habituels.</p>
+        </div>
+
+        <div class="steps-grid">
+          <div class="step-card">
+            <div class="step-num">1</div>
+            <h3>Choisissez</h3>
+            <p>Sélectionnez la formule souhaitée depuis l'écran Abonnements de Mon Frigo.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">2</div>
+            <h3>Lien envoyé</h3>
+            <p>Votre commande unique reçoit un lien sécurisé Wave ou Orange Money.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">3</div>
+            <h3>Payez</h3>
+            <p>Réglez le montant exact via le lien externe reçu sur votre téléphone.</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">4</div>
+            <h3>Déclarez</h3>
+            <p>Saisissez votre référence de transaction dans l'app (statut en vérification).</p>
+          </div>
+          <div class="step-card">
+            <div class="step-num">5</div>
+            <h3>Activation</h3>
+            <p>Après vérification réelle de l'encaissement, votre Premium devient actif.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2>Questions fréquentes</h2>
+        </div>
+        <div class="faq-list">
+          <div class="faq-item">
+            <button class="faq-question" type="button">
+              L'application est-elle vraiment gratuite ?
+              <span class="faq-toggle">+</span>
+            </button>
+            <div class="faq-answer">
+              Oui. La gestion de votre stock, les rappels de péremption, la liste de courses et les recettes de base restent gratuits en permanence. Seuls le planning hebdomadaire automatique et le suivi détaillé des macros sont réservés à Premium.
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question" type="button">
+              Comment fonctionne l'essai Premium de 7 jours ?
+              <span class="faq-toggle">+</span>
+            </button>
+            <div class="faq-answer">
+              Une fois connecté dans l'application, rendez-vous dans Profil → Abonnements et cliquez sur « Activer mon essai gratuit de 7 jours ». Aucun paiement n'est demandé et votre compte repasse automatiquement en gratuit à la fin de l'essai.
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question" type="button">
+              Que se passe-t-il si je renouvelle avant la fin de mon abonnement ?
+              <span class="faq-toggle">+</span>
+            </button>
+            <div class="faq-answer">
+              Le renouvellement est cumulatif : la nouvelle durée s'ajoute directement à votre date d'expiration actuelle pour que vous ne perdiez aucun jour payé.
+            </div>
+          </div>
+          <div class="faq-item">
+            <button class="faq-question" type="button">
+              L'app fonctionne-t-elle sans connexion internet ?
+              <span class="faq-toggle">+</span>
+            </button>
+            <div class="faq-answer">
+              Oui, l'intégralité du catalogue de 100 recettes est embarquée hors ligne. Vos données personnelles se synchronisent automatiquement dès que la connexion revient.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="section">
+      <div class="container">
+        <div class="cta-banner">
+          <h2>Prêt à mieux cuisiner et réduire le gaspillage ?</h2>
+          <p>Téléchargez Mon Frigo sur Android, connectez-vous avec Google et démarrez votre essai découverte de 7 jours dès aujourd'hui.</p>
+          <a class="btn btn-white" href="mailto:ivoircenter@gmail.com?subject=Acc%C3%A8s%20Mon%20Frigo%20Android">Obtenir l'application &amp; support</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="brand">
+        <img src="assets/app-icon.jpg" alt="Mon Frigo" style="width:32px;height:32px;border-radius:10px;" />
+        <span><strong>Mon Frigo</strong> — Cuisine fraîche • Zéro gaspillage</span>
+      </div>
+      <div>Support : <a href="mailto:ivoircenter@gmail.com" style="color:var(--primary-deep);font-weight:600;">ivoircenter@gmail.com</a></div>
+      <div>© 2027 Mon Frigo. Tous droits réservés.</div>
+    </div>
+  </footer>
+
+  <script>
+    document.querySelectorAll('.faq-question').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = btn.closest('.faq-item');
+        if (item) item.classList.toggle('open');
+      });
+    });
+  </script>
+</body>
+</html>

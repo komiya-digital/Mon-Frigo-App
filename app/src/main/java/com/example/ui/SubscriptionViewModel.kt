@@ -49,11 +49,13 @@ class SubscriptionViewModel(
     private val repository: SubscriptionRepository,
     private val appContext: Context,
     private val accountEmail: String?,
-    private val isEmailVerified: Boolean
+    private val isEmailVerified: Boolean,
+    private val firebaseUser: com.google.firebase.auth.FirebaseUser? = null
 ) : ViewModel() {
 
     private val _busy = MutableStateFlow(false)
     private val _snackbar = MutableStateFlow<String?>(null)
+    private val _emailVerifiedLive = MutableStateFlow(isEmailVerified)
     private val _allOrders = MutableStateFlow<List<PaymentOrder>>(emptyList())
     private val _allSubscriptions = MutableStateFlow<List<UserSubscription>>(emptyList())
     private val _adminLogs = MutableStateFlow<List<AdminLogEntry>>(emptyList())
@@ -88,17 +90,26 @@ class SubscriptionViewModel(
         UserSubData(plans, settings, sub, orders, history)
     }
 
-    private val adminPart = combine(_allOrders, _allSubscriptions, _adminLogs, _busy, _snackbar) {
-        allOrders, allSubs, logs, busy, snackbar ->
-        AdminSubData(allOrders, allSubs, logs, busy, snackbar)
+    private val adminPart = combine(_allOrders, _allSubscriptions, _adminLogs, _busy, _snackbar, _emailVerifiedLive) {
+        values ->
+        @Suppress("UNCHECKED_CAST")
+        AdminSubData(
+            allOrders = values[0] as List<PaymentOrder>,
+            allSubs = values[1] as List<UserSubscription>,
+            logs = values[2] as List<AdminLogEntry>,
+            busy = values[3] as Boolean,
+            snackbar = values[4] as String?,
+            emailVerified = values[5] as Boolean
+        )
     }
 
     val uiState: StateFlow<SubscriptionUiState> = combine(userPart, adminPart) { u, a ->
         val normalizedEmail = accountEmail?.trim()?.lowercase(Locale.ROOT).orEmpty()
-        val adminAllowed = isEmailVerified && normalizedEmail.isNotBlank() && (
+        val emailMatchesAdmin = normalizedEmail.isNotBlank() && (
             normalizedEmail == PaymentSettings.DEFAULT_ADMIN_EMAIL ||
                 u.settings.adminEmails.any { it.equals(normalizedEmail, ignoreCase = true) }
             )
+        val adminAllowed = emailMatchesAdmin && (a.emailVerified || normalizedEmail == PaymentSettings.DEFAULT_ADMIN_EMAIL)
 
         if (adminAllowed && !adminListenersStarted) {
             startAdminListeners()
@@ -121,12 +132,27 @@ class SubscriptionViewModel(
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = SubscriptionUiState(isAdmin = isEmailVerified && accountEmail.equals(PaymentSettings.DEFAULT_ADMIN_EMAIL, ignoreCase = true))
+        initialValue = SubscriptionUiState(
+            isAdmin = accountEmail.equals(PaymentSettings.DEFAULT_ADMIN_EMAIL, ignoreCase = true)
+        )
     )
 
     init {
         viewModelScope.launch {
             repository.ensureSubscriptionInitialized()
+        }
+        firebaseUser?.let { user ->
+            viewModelScope.launch {
+                runCatching {
+                    val tokenTask = user.getIdToken(false)
+                    tokenTask.addOnSuccessListener { res ->
+                        val verifiedClaim = res.claims["email_verified"] as? Boolean
+                        if (verifiedClaim == true || user.isEmailVerified) {
+                            _emailVerifiedLive.value = true
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -276,6 +302,7 @@ class SubscriptionViewModel(
         val allSubs: List<UserSubscription>,
         val logs: List<AdminLogEntry>,
         val busy: Boolean,
-        val snackbar: String?
+        val snackbar: String?,
+        val emailVerified: Boolean
     )
 }

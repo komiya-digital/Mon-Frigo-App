@@ -170,6 +170,11 @@ private fun AuthenticatedMonFrigo(user: FirebaseUser) {
         }
     )
 
+    val resolvedEmail = remember(user.uid, user.email) {
+        user.email?.takeIf { it.isNotBlank() }
+            ?: user.providerData.firstOrNull { !it.email.isNullOrBlank() }?.email
+    }
+
     val subViewModel: SubscriptionViewModel = viewModel(
         key = "sub_${user.uid}",
         factory = viewModelFactory {
@@ -178,14 +183,15 @@ private fun AuthenticatedMonFrigo(user: FirebaseUser) {
                     firestore = app.firestore,
                     context = app,
                     userId = user.uid,
-                    userEmail = user.email,
+                    userEmail = resolvedEmail,
                     userName = user.displayName
                 )
                 SubscriptionViewModel(
                     repository = subRepo,
                     appContext = app,
-                    accountEmail = user.email,
-                    isEmailVerified = user.isEmailVerified
+                    accountEmail = resolvedEmail,
+                    isEmailVerified = user.isEmailVerified,
+                    firebaseUser = user
                 )
             }
         }
@@ -423,6 +429,8 @@ private fun MonFrigoRoot(
                     when (tab) {
                         AppTab.HOME -> DashboardScreen(
                             state = state,
+                            isAdmin = subState.isAdmin,
+                            onOpenAdmin = { showAdmin = true },
                             onOpenProfile = { showProfile = true },
                             onNavigateInventory = { activeTab = AppTab.INVENTORY },
                             onNavigateRecipes = { activeTab = AppTab.RECIPES },

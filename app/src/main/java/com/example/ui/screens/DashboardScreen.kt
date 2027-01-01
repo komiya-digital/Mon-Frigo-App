@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AcUnit
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Inventory2
@@ -63,6 +64,8 @@ import kotlin.math.max
 @Composable
 fun DashboardScreen(
     state: MonFrigoUiState,
+    isAdmin: Boolean = false,
+    onOpenAdmin: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onNavigateInventory: () -> Unit,
     onNavigateRecipes: () -> Unit,
@@ -100,19 +103,41 @@ fun DashboardScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Surface(
-                    onClick = onOpenProfile,
-                    shape = CircleShape,
-                    color = sem.primarySoft,
-                    modifier = Modifier.size(48.dp).testTag("dashboard_profile_button")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = "Ouvrir le profil",
-                            tint = sem.primaryDeep,
-                            modifier = Modifier.size(24.dp)
-                        )
+                    if (isAdmin) {
+                        Surface(
+                            onClick = onOpenAdmin,
+                            shape = CircleShape,
+                            color = sem.proteinSoft,
+                            modifier = Modifier.size(48.dp).testTag("dashboard_admin_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AdminPanelSettings,
+                                    contentDescription = "Espace Administrateur",
+                                    tint = sem.protein,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        onClick = onOpenProfile,
+                        shape = CircleShape,
+                        color = sem.primarySoft,
+                        modifier = Modifier.size(48.dp).testTag("dashboard_profile_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Person,
+                                contentDescription = "Ouvrir le profil",
+                                tint = sem.primaryDeep,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
             }

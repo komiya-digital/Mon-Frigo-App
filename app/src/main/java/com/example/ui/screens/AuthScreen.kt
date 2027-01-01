@@ -230,7 +230,7 @@ fun AuthScreen(onAuthSuccess: () -> Unit) {
                 ) {
                     FeaturePill(
                         icon = Icons.Rounded.RestaurantMenu,
-                        label = "18 recettes équilibrées",
+                        label = "100 recettes africaines & fusion",
                         tint = sem.primaryDeep,
                         bg = sem.primarySoft
                     )

@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.theme.CrispSproutDark
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
@@ -84,16 +85,27 @@ fun SplashScreen(onFinished: () -> Unit) {
     )
 
     LaunchedEffect(Unit) {
-        logoAlpha.animateTo(1f, animationSpec = tween(380))
-        logoScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessLow
-            )
-        )
-        textAlpha.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
-        progress.animateTo(1f, animationSpec = tween(900, easing = LinearEasing))
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                logoAlpha.animateTo(1f, animationSpec = tween(320))
+            }
+            launch {
+                logoScale.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+            }
+            launch {
+                delay(120)
+                textAlpha.animateTo(1f, animationSpec = tween(360, easing = FastOutSlowInEasing))
+            }
+            launch {
+                progress.animateTo(1f, animationSpec = tween(1200, easing = LinearEasing))
+            }
+        }
         delay(120)
         onFinished()
     }
