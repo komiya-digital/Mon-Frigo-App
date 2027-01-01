@@ -9,7 +9,7 @@ import com.example.data.local.IngredientEntity
  */
 object CatalogIngredients {
 
-    val all: List<IngredientEntity> = listOf(
+    private val coreIngredients: List<IngredientEntity> = listOf(
         // === Existing core ingredients (ing-1..ing-56) ===
         IngredientEntity("ing-1", "Œuf", "LAITIERS", "PIECE", 143.0, 12.6, 0.7, 9.5, 21),
         IngredientEntity("ing-2", "Blanc de poulet", "VIANDES", "G", 120.0, 26.0, 0.0, 1.5, 4),
@@ -133,6 +133,13 @@ object CatalogIngredients {
         IngredientEntity("ing-120", "Beurre de karité / beurre doux", "LAITIERS", "G", 717.0, 0.9, 0.1, 81.1, 30)
     )
 
+    /**
+     * Full offline reference table: 370 verified foods (110 core + 85 African + 175 world/cooked).
+     * Sources: CIQUAL (ANSES), USDA FoodData Central, FAO/INFOODS West Africa, FCÉN.
+     */
+    val all: List<IngredientEntity> =
+        coreIngredients + CatalogIngredientsAfricanExtra.all + CatalogIngredientsWorldExtra.all
+
     val byId: Map<String, IngredientEntity> = all.associateBy { it.id }
 
     /**
@@ -163,7 +170,26 @@ object CatalogIngredients {
         "ing-98" to 140.0,  // 1 Poivron vert
         "ing-100" to 210.0, // 1 Mangue (chair)
         "ing-101" to 45.0,  // 1 Citron vert
-        "ing-117" to 10.0   // 1 Cube bouillon
+        "ing-117" to 10.0,  // 1 Cube bouillon
+        "ing-194" to 90.0,  // 1 Goyave
+        "ing-196" to 45.0,  // 1 Fruit de la passion
+        "ing-240" to 9.0,   // 1 Galette de riz
+        "ing-259" to 55.0,  // 1 Œuf dur
+        "ing-260" to 55.0,  // 1 Œuf brouillé
+        "ing-261" to 33.0,  // 1 Blanc d'œuf
+        "ing-306" to 150.0, // 1 Poireau
+        "ing-313" to 120.0, // 1 Endive
+        "ing-318" to 150.0, // 1 Poivron jaune
+        "ing-320" to 35.0,  // 1 Échalote
+        "ing-321" to 110.0, // 1 Oignon rouge
+        "ing-327" to 140.0, // 1 Orange
+        "ing-328" to 70.0,  // 1 Clémentine
+        "ing-329" to 230.0, // 1 Pamplemousse
+        "ing-330" to 160.0, // 1 Poire
+        "ing-331" to 75.0,  // 1 Kiwi
+        "ing-338" to 130.0, // 1 Pêche
+        "ing-339" to 45.0,  // 1 Abricot
+        "ing-340" to 55.0   // 1 Prune
     )
 
     val spoonWeightGrams: Map<String, Double> = mapOf(
@@ -177,7 +203,20 @@ object CatalogIngredients {
         "ing-111" to 10.0,  // Soumbala
         "ing-112" to 6.0,   // Cumin
         "ing-113" to 6.0,   // Paprika
-        "ing-114" to 6.0    // Curcuma
+        "ing-114" to 6.0,   // Curcuma
+        "ing-182" to 6.0,   // Gingembre moulu
+        "ing-185" to 6.0,   // Cannelle moulue
+        "ing-191" to 13.5,  // Huile de coco
+        "ing-352" to 12.0,  // Graines de chia
+        "ing-353" to 10.0,  // Graines de lin
+        "ing-356" to 16.0,  // Purée d'amande
+        "ing-357" to 15.0,  // Tahini
+        "ing-359" to 13.5,  // Huile de sésame
+        "ing-360" to 15.0,  // Vinaigre balsamique
+        "ing-362" to 16.0,  // Pesto
+        "ing-374" to 7.0,   // Cacao en poudre
+        "ing-376" to 20.0,  // Sirop d'érable
+        "ing-377" to 12.0   // Sucre roux
     )
 
     fun toGrams(ingredientId: String, quantity: Double, unit: String): Double {

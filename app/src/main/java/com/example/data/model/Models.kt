@@ -209,8 +209,18 @@ data class IngredientEntityModel(
     val proteinsPer100g: Double,
     val carbsPer100g: Double,
     val fatsPer100g: Double,
-    val shelfLifeDaysDefault: Int
-)
+    val shelfLifeDaysDefault: Int,
+    val source: String = "CIQUAL/USDA/FAO",
+    val prepState: String = "RAW"
+) {
+    val prepStateLabel: String
+        get() = when (prepState) {
+            "COOKED" -> "Cuit"
+            "DRY" -> "Sec"
+            "PROCESSED" -> "Transformé"
+            else -> "Cru"
+        }
+}
 
 data class FridgeItem(
     val id: String,

@@ -444,6 +444,7 @@ private fun MonFrigoRoot(
                             onSelectLocation = viewModel::setSelectedLocation,
                             onSearchChange = viewModel::setInventorySearch,
                             onAddItem = viewModel::addFridgeItem,
+                            onImportScannedItems = viewModel::importScannedReceiptItems,
                             onUpdateItem = viewModel::updateFridgeItem,
                             onAdjustQuantity = viewModel::adjustFridgeItemQuantity,
                             onMarkConsumed = viewModel::markItemConsumed,

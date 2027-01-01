@@ -312,6 +312,25 @@ class MainViewModel(
         }
     }
 
+    fun importScannedReceiptItems(items: List<com.example.domain.ScannedReceiptItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            repository.addFridgeItemsBatch(items)
+                .onSuccess { count ->
+                    val fridge = items.count { it.location == StorageLocation.FRIDGE }
+                    val pantry = items.count { it.location == StorageLocation.PANTRY }
+                    val freezer = items.count { it.location == StorageLocation.FREEZER }
+                    val summary = buildList {
+                        if (fridge > 0) add("$fridge frigo")
+                        if (pantry > 0) add("$pantry placard")
+                        if (freezer > 0) add("$freezer congél.")
+                    }.joinToString(", ")
+                    notify("$count article(s) rangé(s) ($summary)")
+                }
+                .onFailure(::notifyFailure)
+        }
+    }
+
     fun updateFridgeItem(item: FridgeItem) {
         viewModelScope.launch {
             repository.updateFridgeItem(item)

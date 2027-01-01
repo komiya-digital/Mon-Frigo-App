@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Kitchen
 import androidx.compose.material.icons.rounded.Remove
@@ -73,6 +74,7 @@ import com.example.data.model.MeasurementUnit
 import com.example.data.model.StorageLocation
 import com.example.data.model.formatQuantity
 import com.example.domain.DateUtils
+import com.example.domain.ScannedReceiptItem
 import com.example.ui.MonFrigoUiState
 import com.example.ui.components.ExpiryBadge
 import com.example.ui.components.StitchCard
@@ -85,6 +87,7 @@ fun InventoryScreen(
     onSelectLocation: (StorageLocation?) -> Unit,
     onSearchChange: (String) -> Unit,
     onAddItem: (String?, String, Double, MeasurementUnit, StorageLocation, Long) -> Unit,
+    onImportScannedItems: (List<ScannedReceiptItem>) -> Unit = {},
     onUpdateItem: (FridgeItem) -> Unit,
     onAdjustQuantity: (FridgeItem, Double) -> Unit,
     onMarkConsumed: (FridgeItem) -> Unit,
@@ -94,6 +97,7 @@ fun InventoryScreen(
 ) {
     val sem = MonFrigoTheme.semantic
     var showAddSheet by remember { mutableStateOf(false) }
+    var showReceiptScanner by remember { mutableStateOf(false) }
     var editingItem by remember { mutableStateOf<FridgeItem?>(null) }
     var pendingDelete by remember { mutableStateOf<FridgeItem?>(null) }
 
@@ -128,15 +132,43 @@ fun InventoryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Mon Stock",
-                        style = MaterialTheme.typography.headlineLarge
-                    )
-                    Text(
-                        text = "${filteredItems.size} aliment(s)",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column {
+                        Text(
+                            text = "Mon Stock",
+                            style = MaterialTheme.typography.headlineLarge
+                        )
+                        Text(
+                            text = "${filteredItems.size} aliment(s)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        onClick = { showReceiptScanner = true },
+                        shape = RoundedCornerShape(14.dp),
+                        color = sem.primarySoft,
+                        border = BorderStroke(1.dp, sem.primaryDeep.copy(alpha = 0.25f)),
+                        modifier = Modifier.testTag("inventory_scan_receipt_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.DocumentScanner,
+                                contentDescription = "Scanner un reçu de caisse",
+                                tint = sem.primaryDeep,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Scanner reçu",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = sem.primaryDeep
+                            )
+                        }
+                    }
                 }
 
                 if (urgentCount > 0) {
@@ -278,6 +310,17 @@ fun InventoryScreen(
             onSaveEdit = {},
             onMarkConsumed = null,
             onMarkWasted = null
+        )
+    }
+
+    if (showReceiptScanner) {
+        ReceiptScannerSheet(
+            catalog = state.ingredients,
+            onDismiss = { showReceiptScanner = false },
+            onImportItems = { scanned ->
+                onImportScannedItems(scanned)
+                showReceiptScanner = false
+            }
         )
     }
 
@@ -437,7 +480,7 @@ private fun FridgeItemEditorSheet(
         } else {
             catalog
                 .filter { it.name.contains(name.trim(), ignoreCase = true) }
-                .take(5)
+                .take(8)
         }
     }
 
@@ -472,7 +515,7 @@ private fun FridgeItemEditorSheet(
                 modifier = Modifier.fillMaxWidth().testTag("item_name_input")
             )
 
-            // Real autocomplete over the full 46-ingredient catalog
+            // Real autocomplete over the 370-ingredient offline reference catalog
             if (autocompleteMatches.isNotEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(14.dp),
@@ -495,11 +538,27 @@ private fun FridgeItemEditorSheet(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(ing.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                    Text(
+                                        ing.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        "${ing.caloriesPer100g.toInt()} kcal/100g · ${ing.prepStateLabel}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                                 Text(
-                                    "${ing.category.label} · +${ing.shelfLifeDaysDefault}j",
+                                    "+${ing.shelfLifeDaysDefault}j",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = sem.primaryDeep,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                             if (idx < autocompleteMatches.lastIndex) {

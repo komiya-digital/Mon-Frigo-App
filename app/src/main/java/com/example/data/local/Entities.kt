@@ -15,7 +15,9 @@ data class IngredientEntity(
     val proteinsPer100g: Double,
     val carbsPer100g: Double,
     val fatsPer100g: Double,
-    val shelfLifeDaysDefault: Int
+    val shelfLifeDaysDefault: Int,
+    val source: String = "CIQUAL/USDA/FAO",
+    val prepState: String = "RAW"
 )
 
 @Entity(

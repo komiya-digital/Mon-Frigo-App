@@ -4,7 +4,7 @@ Ce dossier contient la page de vente autonome (HTML / CSS / JS, sans serveur req
 
 ## Contenu
 
-- `index.html` : page complète (Hero, fonctionnalités, 100 recettes africaines & fusion, tarifs FCFA, parcours Wave / Orange Money, FAQ interactive, contact support).
+- `index.html` : page complète (Hero, fonctionnalités, 230 recettes africaines & fusion, tarifs FCFA, parcours Wave / Orange Money, FAQ interactive, contact support).
 - `styles.css` : design responsive aux couleurs de l'application (*Crisp Sprout & Clean Kitchen*).
 - `assets/` : images réelles reprises directement depuis l'application Android.
 

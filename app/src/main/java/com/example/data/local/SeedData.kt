@@ -1,15 +1,19 @@
 package com.example.data.local
 
+import com.example.data.local.catalog.CatalogAfricaIntlExtraRecipes
 import com.example.data.local.catalog.CatalogBuilder
+import com.example.data.local.catalog.CatalogHealthyFusionExtraRecipes
 import com.example.data.local.catalog.CatalogIngredients
 import com.example.data.local.catalog.CatalogIntlFusionRecipes
+import com.example.data.local.catalog.CatalogIvorianExtraRecipes
 import com.example.data.local.catalog.CatalogIvorianRecipes
+import com.example.data.local.catalog.CatalogWestAfricanExtraRecipes
 import com.example.data.local.catalog.CatalogWestAfricanRecipes
 import com.example.domain.DateUtils
 
 /**
- * Offline bundled catalog: 100 structured recipes (30 Ivorian, 30 West/Central African,
- * 40 International/Maghreb/Fusion) with verifiable nutrition computed from CatalogIngredients.
+ * Offline bundled catalog: 230 structured recipes (65 Ivorian, 65 West/Central African,
+ * 100 African/International/Healthy/Fusion) with verifiable nutrition computed from CatalogIngredients.
  */
 object SeedData {
     const val STEP_DELIMITER = CatalogBuilder.STEP_DELIMITER
@@ -18,8 +22,12 @@ object SeedData {
 
     private val allBuiltRecipes: List<CatalogBuilder.BuiltRecipe> =
         CatalogIvorianRecipes.all +
+            CatalogIvorianExtraRecipes.all +
             CatalogWestAfricanRecipes.all +
-            CatalogIntlFusionRecipes.all
+            CatalogWestAfricanExtraRecipes.all +
+            CatalogIntlFusionRecipes.all +
+            CatalogAfricaIntlExtraRecipes.all +
+            CatalogHealthyFusionExtraRecipes.all
 
     val recipes: List<RecipeEntity> = allBuiltRecipes.map { it.entity }
 

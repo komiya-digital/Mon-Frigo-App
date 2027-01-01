@@ -88,7 +88,9 @@ class FirestoreSyncRepository(
                 proteinsPer100g = it.proteinsPer100g,
                 carbsPer100g = it.carbsPer100g,
                 fatsPer100g = it.fatsPer100g,
-                shelfLifeDaysDefault = it.shelfLifeDaysDefault
+                shelfLifeDaysDefault = it.shelfLifeDaysDefault,
+                source = it.source,
+                prepState = it.prepState
             )
         }
     }
@@ -514,6 +516,45 @@ class FirestoreSyncRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, docRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun addFridgeItemsBatch(
+        items: List<com.example.domain.ScannedReceiptItem>
+    ): Result<Int> {
+        val valid = items.filter { it.name.trim().isNotEmpty() }
+        if (valid.isEmpty()) return Result.failure(IllegalArgumentException("Aucun article valide"))
+        return try {
+            val uid = requireActiveUid()
+            val today = DateUtils.todayEpochDay().coerceIn(10000L, 100000L)
+            val chunks = valid.chunked(400)
+            for (chunk in chunks) {
+                val batch = firestore.batch()
+                for (item in chunk) {
+                    val docRef = fridgeCol.document()
+                    val payload = buildMap<String, Any> {
+                        put("userId", uid)
+                        item.ingredientId?.trim()?.takeIf { it.isNotEmpty() }?.let { put("ingredientId", it.take(100)) }
+                        put("customName", item.name.trim().take(120))
+                        put("quantity", item.quantity.coerceIn(0.1, 100000.0))
+                        put("unit", item.unit.name)
+                        put("location", item.location.name)
+                        put("addedDateEpochDay", today)
+                        put("expirationDateEpochDay", item.expirationDateEpochDay.coerceIn(10000L, 100000L))
+                        put("status", ItemStatus.AVAILABLE.name)
+                        put("createdAt", FieldValue.serverTimestamp())
+                        put("updatedAt", FieldValue.serverTimestamp())
+                    }
+                    batch.set(docRef, payload)
+                }
+                batch.commit().await()
+            }
+            Result.success(valid.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, fridgeCol.path)
             Result.failure(e)
         }
     }
