@@ -80,28 +80,124 @@
         "createdAt": { "type": "timestamp", "required": true, "immutable": true },
         "updatedAt": { "type": "timestamp", "required": true }
       }
+    },
+    "SubscriptionPlan": {
+      "description": "Admin-editable subscription tier and pricing in FCFA.",
+      "fields": {
+        "code": { "type": "string", "required": true, "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "required": true, "minLength": 1, "maxLength": 60 },
+        "description": { "type": "string", "required": true, "minLength": 0, "maxLength": 240 },
+        "priceFcfa": { "type": "integer", "required": true, "min": 0, "max": 1000000 },
+        "durationDays": { "type": "integer", "required": true, "min": 0, "max": 3650 },
+        "planType": { "type": "string", "required": true, "enum": ["FREE", "TRIAL", "PAID"] },
+        "active": { "type": "boolean", "required": true },
+        "badge": { "type": "string", "required": false, "maxLength": 40 },
+        "sortOrder": { "type": "integer", "required": true, "min": 0, "max": 100 },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "PaymentSettings": {
+      "description": "Global payment instructions (Wave, Orange Money), support contact, and admin allowlist.",
+      "fields": {
+        "waveInstructions": { "type": "string", "required": true, "maxLength": 600 },
+        "orangeMoneyInstructions": { "type": "string", "required": true, "maxLength": 600 },
+        "otherInstructions": { "type": "string", "required": true, "maxLength": 600 },
+        "supportContact": { "type": "string", "required": true, "maxLength": 120 },
+        "paymentNotice": { "type": "string", "required": true, "maxLength": 400 },
+        "trialDurationDays": { "type": "integer", "required": true, "min": 1, "max": 30 },
+        "adminEmails": { "type": "array", "required": true, "minItems": 1, "maxItems": 10 },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "PaymentOrder": {
+      "description": "Unique manual payment order linked to external Wave/Orange Money link and admin verification.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "userEmail": { "type": "string", "required": true, "maxLength": 254 },
+        "userName": { "type": "string", "required": true, "minLength": 1, "maxLength": 80 },
+        "orderRef": { "type": "string", "required": true, "immutable": true, "minLength": 4, "maxLength": 40 },
+        "planId": { "type": "string", "required": true, "immutable": true, "minLength": 1, "maxLength": 64 },
+        "planName": { "type": "string", "required": true, "minLength": 1, "maxLength": 60 },
+        "amountFcfa": { "type": "integer", "required": true, "immutable": true, "min": 1, "max": 1000000 },
+        "durationDays": { "type": "integer", "required": true, "immutable": true, "min": 1, "max": 3650 },
+        "status": { "type": "string", "required": true, "enum": ["pending_link", "awaiting_payment", "payment_reported", "approved", "rejected", "cancelled"] },
+        "paymentLink": { "type": "string", "required": false, "maxLength": 1000 },
+        "paymentProvider": { "type": "string", "required": false, "maxLength": 40 },
+        "reportedMethod": { "type": "string", "required": false, "maxLength": 40 },
+        "transactionRef": { "type": "string", "required": false, "minLength": 3, "maxLength": 120 },
+        "rejectionReason": { "type": "string", "required": false, "maxLength": 300 },
+        "adminNote": { "type": "string", "required": false, "maxLength": 300 },
+        "reviewedBy": { "type": "string", "required": false, "maxLength": 254 },
+        "linkAssignedAt": { "type": "timestamp", "required": false },
+        "reportedAt": { "type": "timestamp", "required": false },
+        "reviewedAt": { "type": "timestamp", "required": false },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "Subscription": {
+      "description": "Per-user subscription entitlement document (docId = userId).",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "userEmail": { "type": "string", "required": false, "maxLength": 254 },
+        "userName": { "type": "string", "required": false, "maxLength": 80 },
+        "status": { "type": "string", "required": true, "enum": ["inactive", "pending", "active", "expired", "suspended", "cancelled"] },
+        "planId": { "type": "string", "required": true, "minLength": 1, "maxLength": 64 },
+        "planName": { "type": "string", "required": true, "minLength": 1, "maxLength": 60 },
+        "isTrial": { "type": "boolean", "required": true },
+        "trialUsed": { "type": "boolean", "required": true },
+        "startedAt": { "type": "timestamp", "required": false },
+        "expiresAt": { "type": "timestamp", "required": false },
+        "suspendedAt": { "type": "timestamp", "required": false },
+        "suspensionReason": { "type": "string", "required": false, "maxLength": 300 },
+        "lastOrderId": { "type": "string", "required": false, "maxLength": 128 },
+        "lastOrderRef": { "type": "string", "required": false, "maxLength": 40 },
+        "renewalCount": { "type": "integer", "required": true, "min": 0, "max": 1000 },
+        "updatedBy": { "type": "string", "required": false, "maxLength": 254 },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true },
+        "updatedAt": { "type": "timestamp", "required": true }
+      }
+    },
+    "SubscriptionHistoryEvent": {
+      "description": "Immutable lifecycle event for a user's subscription.",
+      "fields": {
+        "userId": { "type": "string", "required": true, "immutable": true },
+        "eventType": { "type": "string", "required": true, "enum": ["TRIAL_STARTED", "ACTIVATED", "RENEWED", "EXPIRED", "SUSPENDED", "REACTIVATED", "CANCELLED", "GRANTED", "ORDER_REJECTED"] },
+        "planId": { "type": "string", "required": true, "minLength": 1, "maxLength": 64 },
+        "planName": { "type": "string", "required": true, "minLength": 1, "maxLength": 60 },
+        "durationDays": { "type": "integer", "required": true, "min": 0, "max": 3650 },
+        "orderId": { "type": "string", "required": false, "maxLength": 128 },
+        "orderRef": { "type": "string", "required": false, "maxLength": 40 },
+        "note": { "type": "string", "required": false, "maxLength": 300 },
+        "actorEmail": { "type": "string", "required": true, "maxLength": 254 },
+        "newExpiresAt": { "type": "timestamp", "required": false },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true }
+      }
+    },
+    "AdminLog": {
+      "description": "Append-only immutable audit log for administrative operations.",
+      "fields": {
+        "actorUid": { "type": "string", "required": true, "immutable": true },
+        "actorEmail": { "type": "string", "required": true, "maxLength": 254 },
+        "action": { "type": "string", "required": true, "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "required": true, "enum": ["ORDER", "SUBSCRIPTION", "PLAN", "SETTINGS"] },
+        "targetId": { "type": "string", "required": true, "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "required": true, "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "timestamp", "required": true, "immutable": true }
+      }
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "entity": "UserProfile",
-      "access": "owner"
-    },
-    "/users/{userId}/fridge_items/{itemId}": {
-      "entity": "FridgeItem",
-      "access": "owner"
-    },
-    "/users/{userId}/shopping_items/{itemId}": {
-      "entity": "ShoppingItem",
-      "access": "owner"
-    },
-    "/users/{userId}/meal_plans/{planId}": {
-      "entity": "MealPlan",
-      "access": "owner"
-    },
-    "/users/{userId}/meal_logs/{logId}": {
-      "entity": "MealLog",
-      "access": "owner"
-    }
+    "/users/{userId}": { "entity": "UserProfile", "access": "owner" },
+    "/users/{userId}/fridge_items/{itemId}": { "entity": "FridgeItem", "access": "owner" },
+    "/users/{userId}/shopping_items/{itemId}": { "entity": "ShoppingItem", "access": "owner" },
+    "/users/{userId}/meal_plans/{planId}": { "entity": "MealPlan", "access": "owner" },
+    "/users/{userId}/meal_logs/{logId}": { "entity": "MealLog", "access": "owner" },
+    "/subscription_plans/{planId}": { "entity": "SubscriptionPlan", "access": "authenticated_read_admin_write" },
+    "/payment_settings/{settingId}": { "entity": "PaymentSettings", "access": "authenticated_get_admin_write" },
+    "/payment_orders/{orderId}": { "entity": "PaymentOrder", "access": "owner_or_admin" },
+    "/subscriptions/{userId}": { "entity": "Subscription", "access": "owner_get_admin_all" },
+    "/subscriptions/{userId}/history/{eventId}": { "entity": "SubscriptionHistoryEvent", "access": "owner_read_append_only" },
+    "/admin_logs/{logId}": { "entity": "AdminLog", "access": "admin_append_only" }
   }
 }

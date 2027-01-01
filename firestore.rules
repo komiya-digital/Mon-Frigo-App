@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --- Helper Functions ---
+    // --- Core Helper Functions ---
 
     function isSignedIn() {
       return request.auth != null;
@@ -10,6 +10,20 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email.lower() == 'ivoircenter@gmail.com'
+          || (
+            exists(/databases/$(database)/documents/payment_settings/global)
+            && get(/databases/$(database)/documents/payment_settings/global).data.adminEmails is list
+            && request.auth.token.email.lower() in get(/databases/$(database)/documents/payment_settings/global).data.adminEmails
+          )
+        );
     }
 
     function isValidId(id) {
@@ -34,6 +48,14 @@ service cloud.firestore {
 
     function isOptionalString(data, field, minLen, maxLen) {
       return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || (data[field] is timestamp);
+    }
+
+    function isValidHttpsUrl(val) {
+      return val is string && val.size() >= 12 && val.size() <= 1000 && val.matches('^https://[^\\s]+$');
     }
 
     function isValidUnit(val) {
@@ -75,7 +97,35 @@ service cloud.firestore {
       return val is int && val >= 10000 && val <= 100000;
     }
 
-    // --- Entity Validators (Projected Post-Write State) ---
+    function isValidPlanType(val) {
+      return val in ['FREE', 'TRIAL', 'PAID'];
+    }
+
+    function isValidOrderStatus(val) {
+      return val in [
+        'pending_link', 'awaiting_payment', 'payment_reported',
+        'approved', 'rejected', 'cancelled'
+      ];
+    }
+
+    function isValidSubscriptionStatus(val) {
+      return val in ['inactive', 'pending', 'active', 'expired', 'suspended', 'cancelled'];
+    }
+
+    function isValidHistoryEventType(val) {
+      return val in [
+        'TRIAL_STARTED', 'ACTIVATED', 'RENEWED', 'EXPIRED',
+        'SUSPENDED', 'REACTIVATED', 'CANCELLED', 'GRANTED', 'ORDER_REJECTED'
+      ];
+    }
+
+    function isValidTrialWindow(expiresAt) {
+      return expiresAt is timestamp
+        && expiresAt > request.time
+        && expiresAt <= request.time + duration.value(7, 'd') + duration.value(5, 'm');
+    }
+
+    // --- Existing Personal Entity Validators ---
 
     function isValidUserProfile(data, userId) {
       let allowedKeys = [
@@ -91,7 +141,7 @@ service cloud.firestore {
       && data.keys().hasOnly(allowedKeys)
       && data.userId == userId
       && isValidString(data.displayName, 1, 80)
-      && (!( 'email' in data ) || isValidString(data.email, 0, 254))
+      && (!('email' in data) || isValidString(data.email, 0, 254))
       && isValidGoal(data.goal)
       && data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 350
       && data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 260
@@ -192,7 +242,155 @@ service cloud.firestore {
       && isValidTimestamp(data.updatedAt);
     }
 
-    // --- Per-User Private Cloud Space ---
+    // --- Monetization Entity Validators ---
+
+    function isValidSubscriptionPlan(data) {
+      let allowedKeys = [
+        'code', 'name', 'description', 'priceFcfa', 'durationDays',
+        'planType', 'active', 'badge', 'sortOrder', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'code', 'name', 'description', 'priceFcfa', 'durationDays',
+        'planType', 'active', 'sortOrder', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && isValidString(data.code, 1, 64)
+      && isValidString(data.name, 1, 60)
+      && isValidString(data.description, 0, 240)
+      && data.priceFcfa is int && data.priceFcfa >= 0 && data.priceFcfa <= 1000000
+      && data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 3650
+      && isValidPlanType(data.planType)
+      && data.active is bool
+      && isOptionalString(data, 'badge', 0, 40)
+      && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentSettings(data) {
+      let allowedKeys = [
+        'waveInstructions', 'orangeMoneyInstructions', 'otherInstructions',
+        'supportContact', 'paymentNotice', 'trialDurationDays',
+        'adminEmails', 'updatedAt'
+      ];
+      return data.keys().hasAll(allowedKeys)
+      && data.keys().hasOnly(allowedKeys)
+      && isValidString(data.waveInstructions, 0, 600)
+      && isValidString(data.orangeMoneyInstructions, 0, 600)
+      && isValidString(data.otherInstructions, 0, 600)
+      && isValidString(data.supportContact, 0, 120)
+      && isValidString(data.paymentNotice, 0, 400)
+      && data.trialDurationDays is int && data.trialDurationDays >= 1 && data.trialDurationDays <= 30
+      && data.adminEmails is list && data.adminEmails.size() >= 1 && data.adminEmails.size() <= 10
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentOrder(data) {
+      let allowedKeys = [
+        'userId', 'userEmail', 'userName', 'orderRef', 'planId', 'planName',
+        'amountFcfa', 'durationDays', 'status', 'paymentLink', 'paymentProvider',
+        'reportedMethod', 'transactionRef', 'rejectionReason', 'adminNote',
+        'reviewedBy', 'linkAssignedAt', 'reportedAt', 'reviewedAt',
+        'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'userEmail', 'userName', 'orderRef', 'planId', 'planName',
+        'amountFcfa', 'durationDays', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && isValidOrderStatus(data.status)
+      && data.amountFcfa is int && data.amountFcfa >= 1 && data.amountFcfa <= 1000000
+      && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650
+      && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 80
+      && data.userEmail is string && data.userEmail.size() <= 254
+      && data.orderRef is string && data.orderRef.size() >= 4 && data.orderRef.size() <= 40
+      && data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 60
+      && (!('paymentLink' in data) || isValidHttpsUrl(data.paymentLink))
+      && (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() >= 3 && data.transactionRef.size() <= 120))
+      && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 300))
+      && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300))
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function matchesActivePaidPlan(data) {
+      let planPath = /databases/$(database)/documents/subscription_plans/$(data.planId);
+      return exists(planPath)
+        && get(planPath).data.active == true
+        && get(planPath).data.planType == 'PAID'
+        && data.amountFcfa == get(planPath).data.priceFcfa
+        && data.durationDays == get(planPath).data.durationDays;
+    }
+
+    function isValidSubscription(data, userId) {
+      let allowedKeys = [
+        'userId', 'userEmail', 'userName', 'status', 'planId', 'planName',
+        'isTrial', 'trialUsed', 'startedAt', 'expiresAt', 'suspendedAt',
+        'suspensionReason', 'lastOrderId', 'lastOrderRef', 'renewalCount',
+        'updatedBy', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'status', 'planId', 'planName', 'isTrial', 'trialUsed',
+        'renewalCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isOptionalString(data, 'userEmail', 0, 254)
+      && isOptionalString(data, 'userName', 0, 80)
+      && isValidSubscriptionStatus(data.status)
+      && isValidId(data.planId)
+      && isValidString(data.planName, 1, 60)
+      && data.isTrial is bool
+      && data.trialUsed is bool
+      && isOptionalTimestamp(data, 'startedAt')
+      && isOptionalTimestamp(data, 'expiresAt')
+      && isOptionalTimestamp(data, 'suspendedAt')
+      && isOptionalString(data, 'suspensionReason', 0, 300)
+      && isOptionalString(data, 'lastOrderId', 0, 128)
+      && isOptionalString(data, 'lastOrderRef', 0, 40)
+      && data.renewalCount is int && data.renewalCount >= 0 && data.renewalCount <= 1000
+      && isOptionalString(data, 'updatedBy', 0, 254)
+      && isValidTimestamp(data.createdAt)
+      && isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHistoryEvent(data, userId) {
+      let allowedKeys = [
+        'userId', 'eventType', 'planId', 'planName', 'durationDays',
+        'orderId', 'orderRef', 'note', 'actorEmail', 'newExpiresAt', 'createdAt'
+      ];
+      return data.keys().hasAll([
+        'userId', 'eventType', 'planId', 'planName', 'durationDays', 'actorEmail', 'createdAt'
+      ])
+      && data.keys().hasOnly(allowedKeys)
+      && data.userId == userId
+      && isValidHistoryEventType(data.eventType)
+      && isValidId(data.planId)
+      && isValidString(data.planName, 1, 60)
+      && data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 3650
+      && isOptionalString(data, 'orderId', 0, 128)
+      && isOptionalString(data, 'orderRef', 0, 40)
+      && isOptionalString(data, 'note', 0, 300)
+      && isValidString(data.actorEmail, 0, 254)
+      && isOptionalTimestamp(data, 'newExpiresAt')
+      && isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdminLog(data) {
+      let allowedKeys = [
+        'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'
+      ];
+      return data.keys().hasAll(allowedKeys)
+      && data.keys().hasOnly(allowedKeys)
+      && isValidId(data.actorUid)
+      && isValidString(data.actorEmail, 3, 254)
+      && isValidString(data.action, 2, 80)
+      && data.targetType in ['ORDER', 'SUBSCRIPTION', 'PLAN', 'SETTINGS']
+      && isValidString(data.targetId, 1, 128)
+      && isValidString(data.summary, 1, 400)
+      && isValidTimestamp(data.createdAt);
+    }
+
+    // --- Per-User Private Cloud Space (Preserved) ---
 
     match /users/{userId} {
       allow get: if isOwner(userId);
@@ -267,6 +465,243 @@ service cloud.firestore {
           ]);
         allow delete: if isOwner(userId);
       }
+    }
+
+    // --- Monetization & Subscriptions Collections ---
+
+    match /subscription_plans/{planId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(planId) && isValidSubscriptionPlan(incoming());
+      allow delete: if false;
+    }
+
+    match /payment_settings/{settingId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && settingId == 'global' && isValidPaymentSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /payment_orders/{orderId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn()
+        && isValidId(orderId)
+        && isValidPaymentOrder(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending_link'
+        && !('paymentLink' in incoming())
+        && !('paymentProvider' in incoming())
+        && !('reportedMethod' in incoming())
+        && !('transactionRef' in incoming())
+        && !('rejectionReason' in incoming())
+        && !('adminNote' in incoming())
+        && !('reviewedBy' in incoming())
+        && !('linkAssignedAt' in incoming())
+        && !('reportedAt' in incoming())
+        && !('reviewedAt' in incoming())
+        && matchesActivePaidPlan(incoming());
+
+      allow update: if isSignedIn() && isValidPaymentOrder(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().orderRef == existing().orderRef
+        && incoming().planId == existing().planId
+        && incoming().amountFcfa == existing().amountFcfa
+        && incoming().durationDays == existing().durationDays
+        && !(existing().status in ['approved', 'rejected', 'cancelled'])
+        && (
+          // User cancels own order before reporting payment
+          (
+            existing().userId == request.auth.uid
+            && existing().status in ['pending_link', 'awaiting_payment']
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          // User reports external payment with transaction reference
+          || (
+            existing().userId == request.auth.uid
+            && existing().status == 'awaiting_payment'
+            && incoming().status == 'payment_reported'
+            && ('transactionRef' in incoming())
+            && isValidString(incoming().transactionRef, 3, 120)
+            && ('reportedMethod' in incoming())
+            && isValidString(incoming().reportedMethod, 1, 40)
+            && ('reportedAt' in incoming())
+            && isValidTimestamp(incoming().reportedAt)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'transactionRef', 'reportedMethod', 'reportedAt', 'updatedAt'
+            ])
+          )
+          // Admin manages link assignment, approval, rejection, or cancellation
+          || (
+            isAdmin()
+            && (
+              // Attach or update https:// payment link
+              (
+                existing().status in ['pending_link', 'awaiting_payment', 'payment_reported']
+                && incoming().status == 'awaiting_payment'
+                && ('paymentLink' in incoming())
+                && isValidHttpsUrl(incoming().paymentLink)
+                && ('linkAssignedAt' in incoming())
+                && isValidTimestamp(incoming().linkAssignedAt)
+              )
+              // Approve reported payment after verifying actual receipt
+              || (
+                existing().status == 'payment_reported'
+                && incoming().status == 'approved'
+                && ('reviewedBy' in incoming())
+                && ('reviewedAt' in incoming())
+                && isValidTimestamp(incoming().reviewedAt)
+              )
+              // Reject reported payment with reason
+              || (
+                existing().status == 'payment_reported'
+                && incoming().status == 'rejected'
+                && ('rejectionReason' in incoming())
+                && isValidString(incoming().rejectionReason, 3, 300)
+                && ('reviewedBy' in incoming())
+                && ('reviewedAt' in incoming())
+                && isValidTimestamp(incoming().reviewedAt)
+              )
+              // Admin cancels pending order
+              || (
+                existing().status in ['pending_link', 'awaiting_payment', 'payment_reported']
+                && incoming().status == 'cancelled'
+                && ('reviewedBy' in incoming())
+                && ('reviewedAt' in incoming())
+                && isValidTimestamp(incoming().reviewedAt)
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    match /subscriptions/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidSubscription(incoming(), userId)
+        && (
+          // Admin can create any valid subscription doc (e.g. direct grant or approval)
+          isAdmin()
+          // User initializes free inactive subscription
+          || (
+            isOwner(userId)
+            && incoming().status == 'inactive'
+            && incoming().planId == 'free'
+            && incoming().isTrial == false
+            && incoming().trialUsed == false
+            && incoming().renewalCount == 0
+            && !('expiresAt' in incoming())
+            && !('suspendedAt' in incoming())
+            && !('lastOrderId' in incoming())
+            && !('updatedBy' in incoming())
+          )
+          // User starts 7-day discovery trial once on fresh account
+          || (
+            isOwner(userId)
+            && incoming().status == 'active'
+            && incoming().planId == 'trial_7d'
+            && incoming().isTrial == true
+            && incoming().trialUsed == true
+            && incoming().renewalCount == 0
+            && ('startedAt' in incoming()) && isValidTimestamp(incoming().startedAt)
+            && ('expiresAt' in incoming()) && isValidTrialWindow(incoming().expiresAt)
+            && !('suspendedAt' in incoming())
+            && !('lastOrderId' in incoming())
+            && !('updatedBy' in incoming())
+          )
+        );
+
+      allow update: if isValidSubscription(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && (
+          isAdmin()
+          // User starts 7-day discovery trial once from inactive/pending/expired state
+          || (
+            isOwner(userId)
+            && existing().trialUsed == false
+            && existing().status in ['inactive', 'pending', 'expired']
+            && incoming().status == 'active'
+            && incoming().planId == 'trial_7d'
+            && incoming().isTrial == true
+            && incoming().trialUsed == true
+            && incoming().renewalCount == existing().renewalCount
+            && ('startedAt' in incoming()) && isValidTimestamp(incoming().startedAt)
+            && ('expiresAt' in incoming()) && isValidTrialWindow(incoming().expiresAt)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'userEmail', 'userName', 'status', 'planId', 'planName',
+              'isTrial', 'trialUsed', 'startedAt', 'expiresAt', 'updatedAt'
+            ])
+          )
+          // User reflects pending payment order when not currently active
+          || (
+            isOwner(userId)
+            && existing().status in ['inactive', 'expired', 'pending']
+            && incoming().status == 'pending'
+            && incoming().trialUsed == existing().trialUsed
+            && incoming().planId == existing().planId
+            && incoming().isTrial == existing().isTrial
+            && incoming().renewalCount == existing().renewalCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'userEmail', 'userName', 'status', 'lastOrderId', 'lastOrderRef', 'updatedAt'
+            ])
+          )
+          // Automatic client-side downgrade when expiration timestamp is actually passed
+          || (
+            isOwner(userId)
+            && existing().status == 'active'
+            && ('expiresAt' in existing())
+            && existing().expiresAt is timestamp
+            && existing().expiresAt <= request.time
+            && incoming().status == 'expired'
+            && incoming().trialUsed == existing().trialUsed
+            && incoming().planId == existing().planId
+            && incoming().isTrial == existing().isTrial
+            && incoming().renewalCount == existing().renewalCount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /history/{eventId} {
+        allow get, list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(eventId)
+          && isValidHistoryEvent(incoming(), userId)
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().eventType == 'TRIAL_STARTED'
+              && incoming().planId == 'trial_7d'
+              && incoming().durationDays == 7
+            )
+            || (
+              isOwner(userId)
+              && incoming().eventType == 'EXPIRED'
+              && exists(/databases/$(database)/documents/subscriptions/$(userId))
+              && get(/databases/$(database)/documents/subscriptions/$(userId)).data.expiresAt is timestamp
+              && get(/databases/$(database)/documents/subscriptions/$(userId)).data.expiresAt <= request.time
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+
+    match /admin_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminLog(incoming())
+        && incoming().actorUid == request.auth.uid;
+      allow update, delete: if false;
     }
 
     // --- Default Deny Catch-All ---

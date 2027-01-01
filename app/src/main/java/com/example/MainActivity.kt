@@ -57,9 +57,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.model.RecipeWithIngredients
 import com.example.data.remote.FirestoreSyncRepository
+import com.example.data.remote.SubscriptionRepository
 import com.example.ui.MainViewModel
 import com.example.ui.MonFrigoUiState
+import com.example.ui.SubscriptionUiState
+import com.example.ui.SubscriptionViewModel
 import com.example.ui.auth.signOutUser
+import com.example.ui.screens.AdminScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.InventoryScreen
@@ -70,6 +74,7 @@ import com.example.ui.screens.RecipeDetailSheet
 import com.example.ui.screens.ShoppingScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.StepCookingScreen
+import com.example.ui.screens.SubscriptionScreen
 import com.example.ui.screens.SuggestionsScreen
 import com.example.ui.theme.MonFrigoTheme
 import com.google.firebase.Firebase
@@ -165,17 +170,44 @@ private fun AuthenticatedMonFrigo(user: FirebaseUser) {
         }
     )
 
+    val subViewModel: SubscriptionViewModel = viewModel(
+        key = "sub_${user.uid}",
+        factory = viewModelFactory {
+            initializer {
+                val subRepo = SubscriptionRepository(
+                    firestore = app.firestore,
+                    context = app,
+                    userId = user.uid,
+                    userEmail = user.email,
+                    userName = user.displayName
+                )
+                SubscriptionViewModel(
+                    repository = subRepo,
+                    appContext = app,
+                    accountEmail = user.email,
+                    isEmailVerified = user.isEmailVerified
+                )
+            }
+        }
+    )
+
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val subState by subViewModel.uiState.collectAsStateWithLifecycle()
 
     MonFrigoTheme(darkTheme = state.preferences.darkMode) {
         MonFrigoRoot(
             viewModel = viewModel,
+            subViewModel = subViewModel,
             state = state,
+            subState = subState,
             onSignOut = {
                 signOutUser(
                     credentialManager = credentialManager,
                     scope = scope,
-                    beforeSignOut = { viewModel.prepareForSignOut() }
+                    beforeSignOut = {
+                        viewModel.prepareForSignOut()
+                        subViewModel.prepareForSignOut()
+                    }
                 )
             }
         )
@@ -185,11 +217,15 @@ private fun AuthenticatedMonFrigo(user: FirebaseUser) {
 @Composable
 private fun MonFrigoRoot(
     viewModel: MainViewModel,
+    subViewModel: SubscriptionViewModel,
     state: MonFrigoUiState,
+    subState: SubscriptionUiState,
     onSignOut: () -> Unit
 ) {
     var activeTab by remember { mutableStateOf(AppTab.HOME) }
     var showProfile by remember { mutableStateOf(false) }
+    var showSubscriptions by remember { mutableStateOf(false) }
+    var showAdmin by remember { mutableStateOf(false) }
     var detailRecipe by remember { mutableStateOf<RecipeWithIngredients?>(null) }
     var cookingRecipe by remember { mutableStateOf<RecipeWithIngredients?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -205,6 +241,13 @@ private fun MonFrigoRoot(
         state.errorMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
             viewModel.clearError()
+        }
+    }
+
+    LaunchedEffect(subState.snackbarMessage) {
+        subState.snackbarMessage?.let { msg ->
+            snackbarHostState.showSnackbar(msg)
+            subViewModel.clearSnackbar()
         }
     }
 
@@ -261,6 +304,46 @@ private fun MonFrigoRoot(
             )
         }
 
+        showAdmin -> {
+            Scaffold(
+                snackbarHost = { SnackbarHost(snackbarHostState) }
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding())) {
+                    AdminScreen(
+                        state = subState,
+                        onBack = { showAdmin = false },
+                        onAssignLink = subViewModel::assignPaymentLink,
+                        onApproveOrder = subViewModel::approveOrder,
+                        onRejectOrder = subViewModel::rejectOrder,
+                        onCancelOrder = subViewModel::cancelOrderByAdmin,
+                        onExtendSubscription = subViewModel::extendSubscription,
+                        onSuspendSubscription = subViewModel::suspendSubscription,
+                        onGrantPremium = subViewModel::grantComplimentaryPremium,
+                        onSavePlan = subViewModel::savePlan,
+                        onSaveSettings = subViewModel::savePaymentSettings,
+                        onSeedDefaults = subViewModel::seedDefaults
+                    )
+                }
+            }
+        }
+
+        showSubscriptions -> {
+            Scaffold(
+                snackbarHost = { SnackbarHost(snackbarHostState) }
+            ) { innerPadding ->
+                Box(modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding())) {
+                    SubscriptionScreen(
+                        state = subState,
+                        onBack = { showSubscriptions = false },
+                        onStartTrial = subViewModel::startSevenDayTrial,
+                        onCreateOrder = subViewModel::createOrder,
+                        onReportPayment = subViewModel::reportPayment,
+                        onCancelOrder = subViewModel::cancelOrder
+                    )
+                }
+            }
+        }
+
         showProfile -> {
             Scaffold(
                 snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -268,12 +351,16 @@ private fun MonFrigoRoot(
                 Box(modifier = Modifier.fillMaxSize().padding(bottom = innerPadding.calculateBottomPadding())) {
                     ProfileScreen(
                         state = state,
+                        subscriptionState = subState,
                         onBack = { showProfile = false },
                         onSaveProfile = { name, goal, weight, height, age, gender, activity ->
                             viewModel.saveProfile(name, goal, weight, height, age, gender, activity)
                         },
                         onToggleDarkMode = viewModel::setDarkMode,
                         onUpdateNotifications = viewModel::updateNotificationSettings,
+                        onOpenSubscriptions = { showSubscriptions = true },
+                        onStartTrial = subViewModel::startSevenDayTrial,
+                        onOpenAdmin = { showAdmin = true },
                         onSignOut = onSignOut
                     )
                 }
@@ -359,11 +446,17 @@ private fun MonFrigoRoot(
                         AppTab.RECIPES -> SuggestionsScreen(
                             state = state,
                             onSelectFilter = viewModel::setRecipeFilter,
+                            onSelectBudget = viewModel::setBudgetFilter,
+                            onSearchChange = viewModel::setRecipeSearchQuery,
                             onOpenRecipe = { detailRecipe = it }
                         )
 
                         AppTab.PLANNER -> PlannerScreen(
                             state = state,
+                            isPremium = subState.isPremium,
+                            canStartTrial = subState.canStartTrial,
+                            onOpenSubscriptions = { showSubscriptions = true },
+                            onStartTrial = subViewModel::startSevenDayTrial,
                             onSelectDay = viewModel::setSelectedPlanDay,
                             onGeneratePlan = viewModel::generateWeeklyPlan,
                             onAddMissingToShopping = viewModel::addWeeklyPlanMissingToShopping,

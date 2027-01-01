@@ -13,4 +13,8 @@
     <string name="auth_sign_out">Se déconnecter</string>
     <string name="auth_cloud_synced">Espace cloud sécurisé</string>
     <string name="splash_tagline">Cuisine fraîche • Zéro gaspillage</string>
+    <string name="sub_notif_channel_name">Abonnements &amp; Paiements</string>
+    <string name="sub_notif_channel_desc">Mises à jour de vos commandes et rappels avant expiration Premium</string>
+    <string name="nav_subscriptions">Abonnements</string>
+    <string name="nav_admin">Administration</string>
 </resources>

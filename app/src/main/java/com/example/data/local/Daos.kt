@@ -68,6 +68,12 @@ interface RecipeDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRecipeIngredients(items: List<RecipeIngredientEntity>)
+
+    @Query("DELETE FROM recipe_ingredients")
+    suspend fun clearRecipeIngredients()
+
+    @Query("DELETE FROM recipes")
+    suspend fun clearRecipes()
 }
 
 @Dao

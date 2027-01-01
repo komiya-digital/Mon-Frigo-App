@@ -19,7 +19,8 @@ object MealPlannerGenerator {
         startEpochDay: Long,
         recipes: List<RecipeWithIngredients>,
         fridgeItems: List<FridgeItem>,
-        userGoal: GoalType
+        userGoal: GoalType,
+        recentRecipeCounts: Map<String, Int> = emptyMap()
     ): List<MealPlanEntity> {
         if (recipes.isEmpty()) return emptyList()
 
@@ -29,16 +30,34 @@ object MealPlannerGenerator {
         val usageCount = mutableMapOf<String, Int>()
         val result = mutableListOf<MealPlanEntity>()
         var lastRecipeId: String? = null
+        var lastOrigin: String? = null
+        var lastDayRecipeIds: Set<String> = emptySet()
 
         for (dayOffset in 0L..6L) {
             val day = startEpochDay + dayOffset
+            val todayPicked = mutableSetOf<String>()
             for (mealType in listOf(MealType.LUNCH, MealType.DINNER)) {
                 val ranked = recipes
-                    .map { SuggestionEngine.calculateMatch(it, simulatedStock, userGoal) }
+                    .map {
+                        SuggestionEngine.calculateMatch(
+                            recipe = it,
+                            fridgeItems = simulatedStock,
+                            userGoal = userGoal,
+                            recentRecipeCounts = recentRecipeCounts
+                        )
+                    }
                     .sortedByDescending { match ->
-                        val repeatPenalty = (usageCount[match.recipe.id] ?: 0) * 45
-                        val consecutivePenalty = if (match.recipe.id == lastRecipeId) 100 else 0
-                        match.totalScore - repeatPenalty - consecutivePenalty
+                        val weekRepeatPenalty = (usageCount[match.recipe.id] ?: 0) * 90
+                        val consecutivePenalty = if (match.recipe.id == lastRecipeId) 240 else 0
+                        val sameDayPenalty = if (match.recipe.id in lastDayRecipeIds) 70 else 0
+                        val sameOriginPenalty = if (match.recipe.origin == lastOrigin) 16 else 0
+                        // Strongly favor recipes that actually fit remaining stock quantities
+                        val stockFitBonus = when {
+                            match.missingIngredients.isEmpty() -> 25
+                            match.partialIngredientsCount == 0 && match.missingCount <= 2 -> 10
+                            else -> 0
+                        }
+                        match.totalScore + stockFitBonus - weekRepeatPenalty - consecutivePenalty - sameDayPenalty - sameOriginPenalty
                     }
 
                 val picked = ranked.first().recipe
@@ -53,25 +72,38 @@ object MealPlannerGenerator {
                 )
                 usageCount[picked.id] = (usageCount[picked.id] ?: 0) + 1
                 lastRecipeId = picked.id
+                lastOrigin = picked.origin
+                todayPicked.add(picked.id)
 
-                // Simulate stock consumption so upcoming slots diversify naturally
+                // Simulate exact stock consumption so upcoming slots respect available quantities
                 for (req in picked.ingredients.filter { !it.isOptional }) {
-                    val idx = simulatedStock.indexOfFirst { SuggestionEngine.matches(it, req) }
-                    if (idx >= 0) {
+                    var remainingToDeduct = req.quantity
+                    val matchingIndices = simulatedStock.indices.filter {
+                        SuggestionEngine.matches(simulatedStock[it], req)
+                    }.sortedBy { simulatedStock[it].expirationDateEpochDay }
+
+                    val toRemove = mutableListOf<Int>()
+                    for (idx in matchingIndices) {
+                        if (remainingToDeduct <= 0.0) break
                         val current = simulatedStock[idx]
                         if (current.unit == req.unit) {
-                            val remaining = current.quantity - req.quantity
-                            if (remaining <= 0.0) {
-                                simulatedStock.removeAt(idx)
+                            val deducted = minOf(current.quantity, remainingToDeduct)
+                            val left = current.quantity - deducted
+                            remainingToDeduct -= deducted
+                            if (left <= 0.01) {
+                                toRemove.add(idx)
                             } else {
-                                simulatedStock[idx] = current.copy(quantity = remaining)
+                                simulatedStock[idx] = current.copy(quantity = left)
                             }
                         } else {
-                            simulatedStock.removeAt(idx)
+                            toRemove.add(idx)
+                            remainingToDeduct = 0.0
                         }
                     }
+                    toRemove.sortedDescending().forEach { simulatedStock.removeAt(it) }
                 }
             }
+            lastDayRecipeIds = todayPicked
         }
         return result
     }

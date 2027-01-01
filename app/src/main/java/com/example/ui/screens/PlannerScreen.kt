@@ -52,6 +52,7 @@ import com.example.data.model.PlannedMeal
 import com.example.data.model.RecipeWithIngredients
 import com.example.domain.DateUtils
 import com.example.ui.MonFrigoUiState
+import com.example.ui.components.PremiumGateCard
 import com.example.ui.components.RecipePhoto
 import com.example.ui.components.StitchCard
 import com.example.ui.theme.MonFrigoTheme
@@ -59,6 +60,10 @@ import com.example.ui.theme.MonFrigoTheme
 @Composable
 fun PlannerScreen(
     state: MonFrigoUiState,
+    isPremium: Boolean,
+    canStartTrial: Boolean,
+    onOpenSubscriptions: () -> Unit,
+    onStartTrial: () -> Unit,
     onSelectDay: (Long) -> Unit,
     onGeneratePlan: () -> Unit,
     onAddMissingToShopping: () -> Unit,
@@ -96,6 +101,18 @@ fun PlannerScreen(
             }
         }
 
+        if (!isPremium) {
+            item {
+                PremiumGateCard(
+                    title = "Planning hebdomadaire automatique",
+                    description = "Générez automatiquement 7 jours de repas variés adaptés à votre stock et à vos objectifs avec Premium.",
+                    canStartTrial = canStartTrial,
+                    onOpenSubscriptions = onOpenSubscriptions,
+                    onStartTrial = onStartTrial
+                )
+            }
+        }
+
         // Magic anti-waste generator + weekly shopping buttons
         item {
             Row(
@@ -103,13 +120,13 @@ fun PlannerScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Button(
-                    onClick = onGeneratePlan,
+                    onClick = if (isPremium) onGeneratePlan else onOpenSubscriptions,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(1.3f).height(50.dp).testTag("planner_generate_button")
                 ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Générer 7j", fontWeight = FontWeight.Bold)
+                    Text(if (isPremium) "Générer 7j" else "Premium", fontWeight = FontWeight.Bold)
                 }
                 OutlinedButton(
                     onClick = onAddMissingToShopping,
@@ -282,6 +299,7 @@ private fun MealSlotCard(
                 ) {
                     RecipePhoto(
                         imageKey = recipe.imageKey,
+                        imageUrl = recipe.imageUrl,
                         contentDescription = recipe.title,
                         modifier = Modifier.size(64.dp).clip(RoundedCornerShape(14.dp))
                     )
@@ -338,6 +356,7 @@ private fun RecipePickerSheet(
                         ) {
                             RecipePhoto(
                                 imageKey = recipe.imageKey,
+                                imageUrl = recipe.imageUrl,
                                 contentDescription = recipe.title,
                                 modifier = Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))
                             )

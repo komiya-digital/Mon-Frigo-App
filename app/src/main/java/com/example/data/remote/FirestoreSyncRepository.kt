@@ -4,6 +4,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.FridgeItemEntity
 import com.example.data.local.SeedData
 import com.example.data.model.ActivityLevel
+import com.example.data.model.CuisineRegion
 import com.example.data.model.DailyNutritionSummary
 import com.example.data.model.FridgeItem
 import com.example.data.model.Gender
@@ -15,8 +16,10 @@ import com.example.data.model.MealType
 import com.example.data.model.MeasurementUnit
 import com.example.data.model.MissingIngredient
 import com.example.data.model.PlannedMeal
+import com.example.data.model.RecipeBudget
 import com.example.data.model.RecipeDifficulty
 import com.example.data.model.RecipeIngredient
+import com.example.data.model.RecipeStyle
 import com.example.data.model.RecipeWithIngredients
 import com.example.data.model.ShoppingItem
 import com.example.data.model.StorageLocation
@@ -111,6 +114,11 @@ class FirestoreSyncRepository(
                 totalCarbs = r.totalCarbs,
                 totalFat = r.totalFat,
                 imageKey = r.imageKey,
+                origin = r.origin,
+                cuisineRegion = safeEnum(r.cuisineRegion, CuisineRegion.INTERNATIONAL),
+                style = safeEnum(r.style, RecipeStyle.MODERN),
+                budgetLevel = safeEnum(r.budgetLevel, RecipeBudget.MEDIUM),
+                imageUrl = r.imageUrl,
                 ingredients = byRecipe[r.id].orEmpty().map { ing ->
                     RecipeIngredient(
                         ingredientId = ing.ingredientId,
@@ -126,10 +134,12 @@ class FirestoreSyncRepository(
     }
 
     suspend fun ensureLocalCatalogSeeded() = withContext(Dispatchers.IO) {
-        if (ingredientDao.count() == 0) {
+        if (ingredientDao.count() < SeedData.ingredients.size) {
             ingredientDao.insertAll(SeedData.ingredients)
         }
-        if (recipeDao.count() == 0) {
+        if (recipeDao.count() < SeedData.recipes.size) {
+            recipeDao.clearRecipeIngredients()
+            recipeDao.clearRecipes()
             recipeDao.insertRecipes(SeedData.recipes)
             recipeDao.insertRecipeIngredients(SeedData.recipeIngredients)
         }
@@ -946,11 +956,18 @@ class FirestoreSyncRepository(
         recipes: List<RecipeWithIngredients>,
         fridgeItems: List<FridgeItem>,
         existingMeals: List<PlannedMeal>,
-        goal: GoalType
+        goal: GoalType,
+        recentRecipeCounts: Map<String, Int> = emptyMap()
     ): Result<Unit> {
         return try {
             val uid = requireActiveUid()
-            val generated = MealPlannerGenerator.generateSevenDayPlan(startEpochDay, recipes, fridgeItems, goal)
+            val generated = MealPlannerGenerator.generateSevenDayPlan(
+                startEpochDay = startEpochDay,
+                recipes = recipes,
+                fridgeItems = fridgeItems,
+                userGoal = goal,
+                recentRecipeCounts = recentRecipeCounts
+            )
             val existingById = existingMeals.associateBy { it.id }
             val batch = firestore.batch()
             for (plan in generated) {

@@ -50,7 +50,12 @@ data class RecipeEntity(
     val totalProtein: Double,
     val totalCarbs: Double,
     val totalFat: Double,
-    val imageKey: String
+    val imageKey: String,
+    val origin: String = "International",
+    val cuisineRegion: String = "INTERNATIONAL",
+    val style: String = "MODERN",
+    val budgetLevel: String = "MEDIUM",
+    val imageUrl: String? = null
 )
 
 @Entity(

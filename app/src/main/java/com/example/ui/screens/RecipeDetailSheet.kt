@@ -76,6 +76,7 @@ fun RecipeDetailSheet(
         ) {
             RecipePhoto(
                 imageKey = recipe.imageKey,
+                imageUrl = recipe.imageUrl,
                 contentDescription = recipe.title,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -83,7 +84,34 @@ fun RecipeDetailSheet(
                     .clip(RoundedCornerShape(20.dp))
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Surface(shape = RoundedCornerShape(999.dp), color = sem.primarySoft) {
+                        Text(
+                            text = recipe.origin,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = sem.primaryDeep,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(999.dp), color = sem.subtleSurface) {
+                        Text(
+                            text = recipe.style.label,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(999.dp), color = sem.subtleSurface) {
+                        Text(
+                            text = "${recipe.budgetLevel.shortLabel} ${recipe.budgetLevel.label}",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 Text(text = recipe.title, style = MaterialTheme.typography.headlineMedium)
                 Text(
                     text = "${recipe.totalTimeMin} min · ${recipe.servings} portion(s) · ${recipe.difficulty.label}",
@@ -142,20 +170,34 @@ fun RecipeDetailSheet(
                     }
                 }
                 recipe.ingredients.forEach { ing ->
-                    val inStock = availableFridgeItems.any { SuggestionEngine.matches(it, ing) }
+                    val (availableQty, exactUnit) = SuggestionEngine.availableQuantityFor(availableFridgeItems, ing)
+                    val hasAny = availableFridgeItems.any { SuggestionEngine.matches(it, ing) }
+                    val isSufficient = hasAny && (!exactUnit || availableQty + 0.01 >= ing.quantity)
+                    val isPartial = hasAny && exactUnit && availableQty > 0.0 && availableQty + 0.01 < ing.quantity
+                    val rowBg = when {
+                        isSufficient -> sem.primarySoft.copy(alpha = 0.6f)
+                        isPartial -> sem.warningSoft.copy(alpha = 0.7f)
+                        else -> sem.subtleSurface
+                    }
+                    val badgeColor = if (isSufficient) sem.primaryDeep else sem.warning
+                    val statusLabel = when {
+                        isSufficient -> "En stock"
+                        isPartial -> "Insuff. (${formatQuantity(availableQty)}/${formatQuantity(ing.quantity)})"
+                        else -> "Manquant"
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(if (inStock) sem.primarySoft.copy(alpha = 0.6f) else sem.subtleSurface)
+                            .background(rowBg)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = if (inStock) Icons.Rounded.CheckCircle else Icons.Rounded.ShoppingCart,
-                            contentDescription = if (inStock) "En stock" else "À acheter",
-                            tint = if (inStock) sem.primaryDeep else sem.warning,
+                            imageVector = if (isSufficient) Icons.Rounded.CheckCircle else Icons.Rounded.ShoppingCart,
+                            contentDescription = statusLabel,
+                            tint = badgeColor,
                             modifier = Modifier.size(18.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -171,9 +213,9 @@ fun RecipeDetailSheet(
                             )
                         }
                         Text(
-                            text = if (inStock) "En stock" else "Manquant",
+                            text = statusLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (inStock) sem.primaryDeep else sem.warning
+                            color = badgeColor
                         )
                     }
                 }

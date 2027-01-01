@@ -118,6 +118,10 @@ fun onGoogleSignInClicked(
         } catch (e: GetCredentialCancellationException) {
             Log.w("Auth", "Google Sign-In cancelled or dismissed: ${e.message}", e)
             onAuthCancelled()
+            onAuthError("Connexion annulée. Si la fenêtre Google ne s'ouvre pas, vérifiez l'empreinte SHA-1 de l'APK dans Firebase.")
+        } catch (e: androidx.credentials.exceptions.NoCredentialException) {
+            Log.w("Auth", "No Google credential available: ${e.message}", e)
+            onAuthError("Aucun compte Google disponible sur cet appareil. Ajoutez un compte Google dans les réglages.")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

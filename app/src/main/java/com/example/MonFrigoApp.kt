@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import com.example.data.local.AppDatabase
 import com.example.notifications.ExpirationReminderReceiver
+import com.example.notifications.SubscriptionNotificationHelper
 import com.google.firebase.firestore.FirebaseFirestore
 
 class MonFrigoApp : Application() {
@@ -17,5 +18,6 @@ class MonFrigoApp : Application() {
         localDatabase = AppDatabase.getInstance(this)
         firestore = FirebaseFirestore.getInstance(getString(R.string.firestore_database_id))
         ExpirationReminderReceiver.ensureChannel(this)
+        SubscriptionNotificationHelper.ensureChannel(this)
     }
 }

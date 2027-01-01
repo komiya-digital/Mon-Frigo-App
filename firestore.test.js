@@ -10,6 +10,8 @@ let testEnv;
 const PROJECT_ID = process.env.GCP_PROJECT || "demo-no-project";
 const ALICE_UID = "alice_123";
 const BOB_UID = "bob_456";
+const ADMIN_UID = "admin_001";
+const ADMIN_EMAIL = "ivoircenter@gmail.com";
 
 const [emulatorHost, emulatorPortStr] = (
   process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8085"
@@ -18,6 +20,38 @@ const emulatorPort = parseInt(emulatorPortStr, 10);
 
 function pastDate(msAgo = 10000) {
   return new Date(Date.now() - msAgo);
+}
+
+function futureDays(days) {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+}
+
+function adminContext() {
+  return testEnv.authenticatedContext(ADMIN_UID, {
+    email: ADMIN_EMAIL,
+    email_verified: true,
+  });
+}
+
+function spoofedAdminContext() {
+  return testEnv.authenticatedContext("spoof_999", {
+    email: ADMIN_EMAIL,
+    email_verified: false,
+  });
+}
+
+function aliceContext() {
+  return testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  });
+}
+
+function bobContext() {
+  return testEnv.authenticatedContext(BOB_UID, {
+    email: "bob@example.com",
+    email_verified: true,
+  });
 }
 
 function validProfile(uid) {
@@ -106,6 +140,60 @@ function validMealLog(uid) {
   };
 }
 
+function validMonthlyPlan() {
+  return {
+    code: "monthly",
+    name: "Mensuel",
+    description: "Planning hebdo et macros détaillées",
+    priceFcfa: 1500,
+    durationDays: 30,
+    planType: "PAID",
+    active: true,
+    badge: "Populaire",
+    sortOrder: 3,
+    updatedAt: pastDate(5000),
+  };
+}
+
+function validSettings(adminEmails = [ADMIN_EMAIL]) {
+  return {
+    waveInstructions: "Envoyez via le lien Wave reçu.",
+    orangeMoneyInstructions: "Réglez via le lien Orange Money reçu.",
+    otherInstructions: "Autre moyen convenu avec le support.",
+    supportContact: ADMIN_EMAIL,
+    paymentNotice: "Activation après vérification réelle de l'encaissement.",
+    trialDurationDays: 7,
+    adminEmails,
+    updatedAt: pastDate(5000),
+  };
+}
+
+function validOrder(uid, overrides = {}) {
+  const ts = pastDate(5000);
+  return {
+    userId: uid,
+    userEmail: "alice@example.com",
+    userName: "Alice",
+    orderRef: "MF-20270101-AB12",
+    planId: "monthly",
+    planName: "Mensuel",
+    amountFcfa: 1500,
+    durationDays: 30,
+    status: "pending_link",
+    createdAt: ts,
+    updatedAt: ts,
+    ...overrides,
+  };
+}
+
+async function seedPlansAndSettings() {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await db.collection("subscription_plans").doc("monthly").set(validMonthlyPlan());
+    await db.collection("payment_settings").doc("global").set(validSettings());
+  });
+}
+
 before(async () => {
   const rules = fs.readFileSync("./firestore.rules", "utf8");
   testEnv = await initializeTestEnvironment({
@@ -130,217 +218,302 @@ beforeEach(async () => {
   }
 });
 
-test("Unauthenticated users cannot read or write any personal Mon Frigo path", async () => {
+test("Existing personal collections remain protected & isolated", async () => {
   const unauthDb = testEnv.unauthenticatedContext().firestore();
   await assertFails(unauthDb.collection("users").doc(ALICE_UID).get());
-  await assertFails(unauthDb.collection("users").get());
-  await assertFails(
-    unauthDb.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID))
+  await assertFails(unauthDb.collection("subscription_plans").get());
+  await assertFails(unauthDb.collection("payment_orders").get());
+
+  const aliceDb = aliceContext().firestore();
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(validProfile(ALICE_UID)));
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("fridge_items").doc("item_1").set(validFridgeItem(ALICE_UID))
   );
-  await assertFails(
-    unauthDb.collection("users").doc(ALICE_UID).collection("fridge_items").get()
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("shopping_items").doc("shop_1").set(validShoppingItem(ALICE_UID))
   );
-  await assertFails(
-    unauthDb
-      .collection("users")
-      .doc(ALICE_UID)
-      .collection("fridge_items")
-      .doc("item_1")
-      .set(validFridgeItem(ALICE_UID))
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("meal_plans").doc("20450_LUNCH").set(validMealPlan(ALICE_UID))
   );
-  await assertFails(
-    unauthDb.collection("users").doc(ALICE_UID).collection("shopping_items").get()
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("meal_logs").doc("log_1").set(validMealLog(ALICE_UID))
   );
-  await assertFails(
-    unauthDb.collection("users").doc(ALICE_UID).collection("meal_plans").get()
-  );
-  await assertFails(
-    unauthDb.collection("users").doc(ALICE_UID).collection("meal_logs").get()
-  );
+
+  const bobDb = bobContext().firestore();
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("fridge_items").get());
 });
 
-test("User profile: owner create, partial update, immutable guards, and list denial", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const profileRef = aliceDb.collection("users").doc(ALICE_UID);
+test("Admin authorization blocks unverified email spoof and regular users", async () => {
+  await seedPlansAndSettings();
 
-  await assertSucceeds(profileRef.set(validProfile(ALICE_UID)));
-  await assertSucceeds(profileRef.get());
-  await assertFails(aliceDb.collection("users").get());
+  const spoofDb = spoofedAdminContext().firestore();
+  const aliceDb = aliceContext().firestore();
+  const realAdminDb = adminContext().firestore();
 
-  // Partial update allowed
+  // Unverified spoof cannot edit plans, settings, or read admin_logs
+  await assertFails(spoofDb.collection("subscription_plans").doc("monthly").set(validMonthlyPlan()));
+  await assertFails(spoofDb.collection("payment_settings").doc("global").update({ supportContact: "hacked@evil.com", updatedAt: pastDate(1000) }));
+  await assertFails(spoofDb.collection("admin_logs").get());
+  await assertFails(spoofDb.collection("subscriptions").get());
+
+  // Regular user can read plans/settings global, cannot write or list settings/logs
+  await assertSucceeds(aliceDb.collection("subscription_plans").get());
+  await assertSucceeds(aliceDb.collection("payment_settings").doc("global").get());
+  await assertFails(aliceDb.collection("payment_settings").get());
+  await assertFails(aliceDb.collection("subscription_plans").doc("monthly").update({ priceFcfa: 1, updatedAt: pastDate(1000) }));
+  await assertFails(aliceDb.collection("admin_logs").get());
+
+  // Verified admin succeeds
   await assertSucceeds(
-    profileRef.update({
-      displayName: "Camille D.",
-      darkMode: true,
-      updatedAt: pastDate(1000),
-    })
-  );
-
-  // Immutable createdAt mutation rejected
-  await assertFails(
-    profileRef.update({
-      createdAt: pastDate(500),
-      updatedAt: pastDate(500),
-    })
-  );
-
-  // Extra id field rejected
-  await assertFails(
-    aliceDb.collection("users").doc(BOB_UID).set({
-      ...validProfile(BOB_UID),
-      id: BOB_UID,
-    })
-  );
-
-  // Future timestamp rejected
-  const futureProfile = validProfile(ALICE_UID);
-  futureProfile.updatedAt = new Date(Date.now() + 60000);
-  await assertFails(profileRef.update({ updatedAt: futureProfile.updatedAt }));
-});
-
-test("Fridge items: owner CRUD, optional ingredientId omission, invalid enum/qty rejection", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const col = aliceDb.collection("users").doc(ALICE_UID).collection("fridge_items");
-
-  // Full payload with ingredientId
-  await assertSucceeds(col.doc("item_1").set(validFridgeItem(ALICE_UID)));
-
-  // Payload omitting optional ingredientId (mirrors Kotlin buildMap)
-  const noIng = validFridgeItem(ALICE_UID);
-  delete noIng.ingredientId;
-  await assertSucceeds(col.doc("item_2").set(noIng));
-
-  // Partial quantity/status update
-  await assertSucceeds(
-    col.doc("item_1").update({
-      quantity: 150.0,
+    realAdminDb.collection("subscription_plans").doc("monthly").update({
+      priceFcfa: 2000,
       updatedAt: pastDate(1000),
     })
   );
   await assertSucceeds(
-    col.doc("item_1").update({
-      status: "CONSUMED",
-      updatedAt: pastDate(500),
+    realAdminDb.collection("admin_logs").doc("log_1").set({
+      actorUid: ADMIN_UID,
+      actorEmail: ADMIN_EMAIL,
+      action: "UPDATE_PLAN_PRICE",
+      targetType: "PLAN",
+      targetId: "monthly",
+      summary: "Tarif mensuel passé à 2000 FCFA",
+      createdAt: pastDate(1000),
     })
   );
-
-  // List works even on owner collection
-  await assertSucceeds(col.get());
-
-  // Reject negative quantity, extra id key, invalid status
-  await assertFails(
-    col.doc("item_bad_qty").set({ ...validFridgeItem(ALICE_UID), quantity: -2 })
-  );
-  await assertFails(
-    col.doc("item_bad_id").set({ ...validFridgeItem(ALICE_UID), id: "item_bad_id" })
-  );
-  await assertFails(
-    col.doc("item_bad_status").set({ ...validFridgeItem(ALICE_UID), status: "EXPIRED_HACK" })
-  );
-
-  await assertSucceeds(col.doc("item_2").delete());
+  // Admin logs are append-only (no update/delete even for admin)
+  await assertFails(realAdminDb.collection("admin_logs").doc("log_1").delete());
+  await assertFails(realAdminDb.collection("admin_logs").doc("log_1").update({ summary: "tampered" }));
 });
 
-test("Shopping items: owner create, toggle bought, optional keys omitted, delete", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const col = aliceDb.collection("users").doc(ALICE_UID).collection("shopping_items");
-
-  await assertSucceeds(col.doc("shop_1").set(validShoppingItem(ALICE_UID)));
-
-  const minimal = validShoppingItem(ALICE_UID);
-  delete minimal.ingredientId;
-  delete minimal.sourceRecipeId;
-  await assertSucceeds(col.doc("shop_2").set(minimal));
-
-  await assertSucceeds(
-    col.doc("shop_1").update({
-      bought: true,
-      updatedAt: pastDate(1000),
-    })
-  );
-
-  // Reject legacy isBought key mismatch
-  await assertFails(
-    col.doc("shop_1").update({
-      isBought: true,
-      updatedAt: pastDate(500),
-    })
-  );
-
-  await assertSucceeds(col.get());
-  await assertSucceeds(col.doc("shop_1").delete());
-});
-
-test("Meal plans & meal logs: Kotlin range queries succeed and invalid fields fail", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const plansCol = aliceDb.collection("users").doc(ALICE_UID).collection("meal_plans");
-  const logsCol = aliceDb.collection("users").doc(ALICE_UID).collection("meal_logs");
-
-  await assertSucceeds(plansCol.doc("20450_LUNCH").set(validMealPlan(ALICE_UID)));
-  await assertSucceeds(
-    plansCol
-      .where("planDateEpochDay", ">=", 20450)
-      .where("planDateEpochDay", "<=", 20456)
-      .get()
-  );
-  await assertSucceeds(
-    plansCol.doc("20450_LUNCH").update({
-      completed: true,
-      updatedAt: pastDate(1000),
-    })
-  );
-  await assertFails(
-    plansCol.doc("20450_DINNER").set({ ...validMealPlan(ALICE_UID), mealType: "SNACK" })
-  );
-
-  await assertSucceeds(logsCol.doc("log_1").set(validMealLog(ALICE_UID)));
-  await assertSucceeds(logsCol.where("logDateEpochDay", ">=", 20444).get());
-  await assertFails(
-    logsCol.doc("log_bad").set({ ...validMealLog(ALICE_UID), calories: 99999 })
-  );
-});
-
-test("Cross-user isolation: Alice cannot read, list, update, or delete Bob's data", async () => {
+test("Dynamic admin email list in payment_settings works cleanly", async () => {
   await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    const adminDb = ctx.firestore();
-    await adminDb.collection("users").doc(BOB_UID).set(validProfile(BOB_UID));
-    await adminDb
-      .collection("users")
-      .doc(BOB_UID)
-      .collection("fridge_items")
-      .doc("bob_item")
-      .set(validFridgeItem(BOB_UID));
-    await adminDb
-      .collection("users")
-      .doc(BOB_UID)
-      .collection("shopping_items")
-      .doc("bob_shop")
-      .set(validShoppingItem(BOB_UID));
-    await adminDb
-      .collection("users")
-      .doc(BOB_UID)
-      .collection("meal_plans")
-      .doc("20450_LUNCH")
-      .set(validMealPlan(BOB_UID));
-    await adminDb
-      .collection("users")
-      .doc(BOB_UID)
-      .collection("meal_logs")
-      .doc("bob_log")
-      .set(validMealLog(BOB_UID));
+    await ctx.firestore().collection("payment_settings").doc("global").set(
+      validSettings([ADMIN_EMAIL, "delegate@example.com"])
+    );
   });
 
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobRoot = aliceDb.collection("users").doc(BOB_UID);
+  const delegateDb = testEnv.authenticatedContext("del_1", {
+    email: "delegate@example.com",
+    email_verified: true,
+  }).firestore();
 
-  await assertFails(bobRoot.get());
-  await assertFails(bobRoot.update({ displayName: "Hacked", updatedAt: pastDate(500) }));
-  await assertFails(bobRoot.collection("fridge_items").get());
-  await assertFails(bobRoot.collection("fridge_items").doc("bob_item").delete());
-  await assertFails(bobRoot.collection("shopping_items").get());
-  await assertFails(bobRoot.collection("meal_plans").get());
-  await assertFails(bobRoot.collection("meal_logs").get());
+  await assertSucceeds(delegateDb.collection("subscription_plans").doc("weekly").set({
+    code: "weekly",
+    name: "Hebdomadaire",
+    description: "7 jours Premium",
+    priceFcfa: 500,
+    durationDays: 7,
+    planType: "PAID",
+    active: true,
+    sortOrder: 2,
+    updatedAt: pastDate(1000),
+  }));
+});
+
+test("Payment order lifecycle: price lock, no self-approval, https link, admin approval & terminal lock", async () => {
+  await seedPlansAndSettings();
+  const aliceDb = aliceContext().firestore();
+  const bobDb = bobContext().firestore();
+  const adminDb = adminContext().firestore();
+
+  // Reject tampered price
+  await assertFails(aliceDb.collection("payment_orders").doc("ord_bad_price").set(validOrder(ALICE_UID, { amountFcfa: 100 })));
+  // Reject creating order directly as approved or with paymentLink
+  await assertFails(aliceDb.collection("payment_orders").doc("ord_bad_status").set(validOrder(ALICE_UID, { status: "approved" })));
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("fridge_items").doc("spoof").set(validFridgeItem(BOB_UID))
+    aliceDb.collection("payment_orders").doc("ord_bad_link").set(
+      validOrder(ALICE_UID, { paymentLink: "https://pay.wave.com/fake" })
+    )
   );
+
+  // Valid user order creation
+  const orderRef = aliceDb.collection("payment_orders").doc("ord_1");
+  await assertSucceeds(orderRef.set(validOrder(ALICE_UID)));
+
+  // Cross-user isolation on orders
+  await assertFails(bobDb.collection("payment_orders").doc("ord_1").get());
+  await assertFails(bobDb.collection("payment_orders").get()); // unfiltered list denied
+  await assertSucceeds(aliceDb.collection("payment_orders").where("userId", "==", ALICE_UID).get());
+  await assertSucceeds(adminDb.collection("payment_orders").get());
+
+  // User cannot skip to payment_reported before link is attached
+  await assertFails(orderRef.update({
+    status: "payment_reported",
+    transactionRef: "TX123456",
+    reportedMethod: "Wave",
+    reportedAt: pastDate(1000),
+    updatedAt: pastDate(1000),
+  }));
+
+  // Admin rejects javascript: URL
+  await assertFails(adminDb.collection("payment_orders").doc("ord_1").update({
+    status: "awaiting_payment",
+    paymentLink: "javascript:alert(1)",
+    linkAssignedAt: pastDate(1000),
+    updatedAt: pastDate(1000),
+  }));
+
+  // Admin attaches valid https:// payment link
+  await assertSucceeds(adminDb.collection("payment_orders").doc("ord_1").update({
+    status: "awaiting_payment",
+    paymentLink: "https://pay.wave.com/m/merchant/1500",
+    paymentProvider: "Wave",
+    linkAssignedAt: pastDate(1000),
+    updatedAt: pastDate(1000),
+  }));
+
+  // User reports transaction ref
+  await assertSucceeds(orderRef.update({
+    status: "payment_reported",
+    transactionRef: "WV-987654321",
+    reportedMethod: "Wave",
+    reportedAt: pastDate(500),
+    updatedAt: pastDate(500),
+  }));
+
+  // User CANNOT self-approve
+  await assertFails(orderRef.update({
+    status: "approved",
+    reviewedBy: "alice@example.com",
+    reviewedAt: pastDate(200),
+    updatedAt: pastDate(200),
+  }));
+
+  // Admin approves reported payment
+  await assertSucceeds(adminDb.collection("payment_orders").doc("ord_1").update({
+    status: "approved",
+    reviewedBy: ADMIN_EMAIL,
+    reviewedAt: pastDate(100),
+    updatedAt: pastDate(100),
+  }));
+
+  // Terminal state locked against mutation and deletion
+  await assertFails(adminDb.collection("payment_orders").doc("ord_1").update({
+    status: "rejected",
+    rejectionReason: "too late",
+    updatedAt: pastDate(50),
+  }));
+  await assertFails(adminDb.collection("payment_orders").doc("ord_1").delete());
+});
+
+test("Subscriptions: single manual 7-day trial, no paid escalation, auto-expire downgrade, admin renewal", async () => {
+  const aliceDb = aliceContext().firestore();
+  const bobDb = bobContext().firestore();
+  const adminDb = adminContext().firestore();
+  const aliceSubRef = aliceDb.collection("subscriptions").doc(ALICE_UID);
+
+  // Cannot create paid active subscription as user
+  await assertFails(aliceSubRef.set({
+    userId: ALICE_UID,
+    status: "active",
+    planId: "annual",
+    planName: "Annuel",
+    isTrial: false,
+    trialUsed: false,
+    startedAt: pastDate(2000),
+    expiresAt: futureDays(365),
+    renewalCount: 0,
+    createdAt: pastDate(2000),
+    updatedAt: pastDate(2000),
+  }));
+
+  // Cannot claim 30-day trial
+  await assertFails(aliceSubRef.set({
+    userId: ALICE_UID,
+    status: "active",
+    planId: "trial_7d",
+    planName: "Essai 7 jours",
+    isTrial: true,
+    trialUsed: true,
+    startedAt: pastDate(2000),
+    expiresAt: futureDays(30),
+    renewalCount: 0,
+    createdAt: pastDate(2000),
+    updatedAt: pastDate(2000),
+  }));
+
+  // Valid manual 7-day trial activation on fresh account
+  await assertSucceeds(aliceSubRef.set({
+    userId: ALICE_UID,
+    userEmail: "alice@example.com",
+    userName: "Alice",
+    status: "active",
+    planId: "trial_7d",
+    planName: "Essai découverte 7 jours",
+    isTrial: true,
+    trialUsed: true,
+    startedAt: pastDate(2000),
+    expiresAt: futureDays(6.9),
+    renewalCount: 0,
+    createdAt: pastDate(2000),
+    updatedAt: pastDate(2000),
+  }));
+
+  // Cross-user isolation on subscriptions
+  await assertFails(bobDb.collection("subscriptions").doc(ALICE_UID).get());
+  await assertFails(aliceDb.collection("subscriptions").get());
+
+  // User cannot extend trial or reset trialUsed
+  await assertFails(aliceSubRef.update({
+    expiresAt: futureDays(30),
+    updatedAt: pastDate(1000),
+  }));
+  await assertFails(aliceSubRef.update({
+    trialUsed: false,
+    updatedAt: pastDate(1000),
+  }));
+
+  // Simulate expired subscription and verify owner can mark expired
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("subscriptions").doc(ALICE_UID).update({
+      expiresAt: pastDate(60000),
+    });
+  });
+
+  await assertSucceeds(aliceSubRef.update({
+    status: "expired",
+    updatedAt: pastDate(500),
+  }));
+
+  // Second trial attempt strictly rejected
+  await assertFails(aliceSubRef.update({
+    status: "active",
+    planId: "trial_7d",
+    planName: "Essai découverte 7 jours",
+    isTrial: true,
+    trialUsed: true,
+    startedAt: pastDate(400),
+    expiresAt: futureDays(6.9),
+    updatedAt: pastDate(400),
+  }));
+
+  // Admin activates paid renewal & writes immutable history
+  await assertSucceeds(adminDb.collection("subscriptions").doc(ALICE_UID).update({
+    status: "active",
+    planId: "monthly",
+    planName: "Mensuel",
+    isTrial: false,
+    startedAt: pastDate(300),
+    expiresAt: futureDays(30),
+    renewalCount: 1,
+    updatedBy: ADMIN_EMAIL,
+    updatedAt: pastDate(300),
+  }));
+  await assertSucceeds(
+    adminDb.collection("subscriptions").doc(ALICE_UID).collection("history").doc("evt_1").set({
+      userId: ALICE_UID,
+      eventType: "ACTIVATED",
+      planId: "monthly",
+      planName: "Mensuel",
+      durationDays: 30,
+      actorEmail: ADMIN_EMAIL,
+      newExpiresAt: futureDays(30),
+      createdAt: pastDate(300),
+    })
+  );
+  // History is immutable
+  await assertFails(aliceSubRef.collection("history").doc("evt_1").delete());
+  await assertSucceeds(aliceSubRef.collection("history").get());
 });

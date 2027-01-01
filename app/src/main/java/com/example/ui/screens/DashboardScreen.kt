@@ -241,6 +241,7 @@ fun DashboardScreen(
                         Box(modifier = Modifier.fillMaxWidth()) {
                             RecipePhoto(
                                 imageKey = featured.recipe.imageKey,
+                                imageUrl = featured.recipe.imageUrl,
                                 contentDescription = featured.recipe.title,
                                 modifier = Modifier
                                     .fillMaxWidth()

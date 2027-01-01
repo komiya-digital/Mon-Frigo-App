@@ -294,7 +294,8 @@ fun MatchBar(
 fun RecipePhoto(
     imageKey: String,
     contentDescription: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    imageUrl: String? = null
 ) {
     val resId = when (imageKey) {
         "omelette" -> R.drawable.img_recipe_omelette_1798726783536
@@ -302,12 +303,18 @@ fun RecipePhoto(
         "hero" -> R.drawable.img_hero_kitchen_1798726782138
         else -> R.drawable.img_recipe_bowl_1798726782463
     }
-    val previewPainter = if (LocalInspectionMode.current) painterResource(resId) else null
+    val fallbackPainter = painterResource(resId)
+    val model: Any = if (!LocalInspectionMode.current && !imageUrl.isNullOrBlank()) {
+        imageUrl
+    } else {
+        resId
+    }
     AsyncImage(
-        model = resId,
+        model = model,
         contentDescription = contentDescription,
-        placeholder = previewPainter,
-        error = previewPainter,
+        placeholder = fallbackPainter,
+        error = fallbackPainter,
+        fallback = fallbackPainter,
         contentScale = ContentScale.Crop,
         modifier = modifier
     )

@@ -15,9 +15,11 @@ import com.example.data.model.MealType
 import com.example.data.model.MeasurementUnit
 import com.example.data.model.NutritionTargets
 import com.example.data.model.PlannedMeal
+import com.example.data.model.RecipeBudget
 import com.example.data.model.RecipeFilter
 import com.example.data.model.RecipeMatchResult
 import com.example.data.model.RecipeWithIngredients
+import com.example.data.model.RecommendationTier
 import com.example.data.model.ShoppingItem
 import com.example.data.model.StorageLocation
 import com.example.data.model.UserPreferences
@@ -57,10 +59,16 @@ data class MonFrigoUiState(
     val urgentFridgeItems: List<FridgeItem> = emptyList(),
     val recipes: List<RecipeWithIngredients> = emptyList(),
     val rankedRecipes: List<RecipeMatchResult> = emptyList(),
+    val readyToCookRecipes: List<RecipeMatchResult> = emptyList(),
+    val almostReadyRecipes: List<RecipeMatchResult> = emptyList(),
+    val toDiscoverRecipes: List<RecipeMatchResult> = emptyList(),
+    val recentRecipeCounts: Map<String, Int> = emptyMap(),
     val platDuJour: RecipeMatchResult? = null,
     val selectedLocation: StorageLocation? = null,
     val inventorySearch: String = "",
     val selectedRecipeFilter: RecipeFilter = RecipeFilter.ALL,
+    val selectedBudgetFilter: RecipeBudget? = null,
+    val recipeSearchQuery: String = "",
     val shoppingItems: List<ShoppingItem> = emptyList(),
     val pendingShoppingCount: Int = 0,
     val boughtShoppingCount: Int = 0,
@@ -82,6 +90,8 @@ class MainViewModel(
     private val _selectedLocation = MutableStateFlow<StorageLocation?>(null)
     private val _inventorySearch = MutableStateFlow("")
     private val _selectedRecipeFilter = MutableStateFlow(RecipeFilter.ALL)
+    private val _selectedBudgetFilter = MutableStateFlow<RecipeBudget?>(null)
+    private val _recipeSearchQuery = MutableStateFlow("")
     private val _selectedPlanEpochDay = MutableStateFlow(weekStart)
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     private val _streamError = MutableStateFlow<String?>(null)
@@ -136,16 +146,23 @@ class MainViewModel(
     private val uiControlFlow = combine(
         _selectedPlanEpochDay,
         _snackbarMessage,
-        _streamError
-    ) { planDay, snackbar, streamError ->
-        Triple(planDay, snackbar, streamError)
+        _streamError,
+        _selectedBudgetFilter,
+        _recipeSearchQuery
+    ) { planDay, snackbar, streamError, budgetFilter, recipeSearch ->
+        UiControlData(planDay, snackbar, streamError, budgetFilter, recipeSearch)
     }
 
     val uiState: StateFlow<MonFrigoUiState> = combine(
         baseDataFlow,
         extraDataFlow,
         uiControlFlow
-    ) { base, extra, (planDay, snackbar, streamError) ->
+    ) { base, extra, ctrl ->
+        val planDay = ctrl.planDay
+        val snackbar = ctrl.snackbar
+        val streamError = ctrl.streamError
+        val budgetFilter = ctrl.budgetFilter
+        val recipeSearch = ctrl.recipeSearch
         val prefs = base.prefs ?: UserPreferences(
             userName = accountDisplayName?.takeIf { it.isNotBlank() } ?: "Chef",
             onboardingCompleted = false
@@ -167,22 +184,35 @@ class MainViewModel(
                 .coerceIn(0, 100)
         }
 
+        val recentRecipeCounts = extra.weeklyLogs
+            .mapNotNull { it.recipeId?.takeIf(String::isNotBlank) }
+            .groupingBy { it }
+            .eachCount()
+
         val allRanked = SuggestionEngine.rankRecipes(
             recipes = base.recipes,
             fridgeItems = available,
             userGoal = prefs.goal,
-            filter = RecipeFilter.ALL
+            filter = RecipeFilter.ALL,
+            recentRecipeCounts = recentRecipeCounts
         )
-        val filteredRanked = if (extra.filter == RecipeFilter.ALL) {
+        val filteredRanked = if (extra.filter == RecipeFilter.ALL && budgetFilter == null && recipeSearch.isBlank()) {
             allRanked
         } else {
             SuggestionEngine.rankRecipes(
                 recipes = base.recipes,
                 fridgeItems = available,
                 userGoal = prefs.goal,
-                filter = extra.filter
+                filter = extra.filter,
+                preferredBudget = budgetFilter,
+                searchQuery = recipeSearch,
+                recentRecipeCounts = recentRecipeCounts
             )
         }
+
+        val readyToCook = filteredRanked.filter { it.tier == RecommendationTier.READY_TO_COOK }
+        val almostReady = filteredRanked.filter { it.tier == RecommendationTier.ALMOST_READY }
+        val toDiscover = filteredRanked.filter { it.tier == RecommendationTier.TO_DISCOVER }
 
         MonFrigoUiState(
             isProfileLoaded = base.prefs != null || streamError != null,
@@ -200,10 +230,16 @@ class MainViewModel(
             urgentFridgeItems = urgent,
             recipes = base.recipes,
             rankedRecipes = filteredRanked,
+            readyToCookRecipes = readyToCook,
+            almostReadyRecipes = almostReady,
+            toDiscoverRecipes = toDiscover,
+            recentRecipeCounts = recentRecipeCounts,
             platDuJour = allRanked.firstOrNull(),
             selectedLocation = extra.location,
             inventorySearch = extra.search,
             selectedRecipeFilter = extra.filter,
+            selectedBudgetFilter = budgetFilter,
+            recipeSearchQuery = recipeSearch,
             shoppingItems = base.shoppingItems,
             pendingShoppingCount = base.shoppingItems.count { !it.isBought },
             boughtShoppingCount = base.shoppingItems.count { it.isBought },
@@ -318,6 +354,14 @@ class MainViewModel(
     // Recipes
     fun setRecipeFilter(filter: RecipeFilter) {
         _selectedRecipeFilter.value = filter
+    }
+
+    fun setBudgetFilter(budget: RecipeBudget?) {
+        _selectedBudgetFilter.value = if (_selectedBudgetFilter.value == budget) null else budget
+    }
+
+    fun setRecipeSearchQuery(query: String) {
+        _recipeSearchQuery.value = query
     }
 
     fun cookRecipe(recipe: RecipeWithIngredients) {
@@ -446,9 +490,10 @@ class MainViewModel(
                 recipes = uiState.value.recipes,
                 fridgeItems = uiState.value.availableFridgeItems,
                 existingMeals = uiState.value.weeklyMeals,
-                goal = uiState.value.preferences.goal
+                goal = uiState.value.preferences.goal,
+                recentRecipeCounts = uiState.value.recentRecipeCounts
             )
-                .onSuccess { notify("Planning anti-gaspi généré pour les 7 prochains jours !") }
+                .onSuccess { notify("Planning anti-gaspi varié généré pour 7 jours !") }
                 .onFailure(::notifyFailure)
         }
     }
@@ -541,5 +586,13 @@ class MainViewModel(
         val location: StorageLocation?,
         val search: String,
         val filter: RecipeFilter
+    )
+
+    private data class UiControlData(
+        val planDay: Long,
+        val snackbar: String?,
+        val streamError: String?,
+        val budgetFilter: RecipeBudget?,
+        val recipeSearch: String
     )
 }

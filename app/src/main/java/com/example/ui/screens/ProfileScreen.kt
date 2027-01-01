@@ -32,11 +32,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -71,20 +73,28 @@ import androidx.core.content.ContextCompat
 import com.example.data.model.ActivityLevel
 import com.example.data.model.Gender
 import com.example.data.model.GoalType
+import com.example.data.model.MonetizationFormat
 import com.example.domain.NutritionCalculator
 import com.example.ui.MonFrigoUiState
+import com.example.ui.SubscriptionUiState
 import com.example.ui.components.MacroGauge
+import com.example.ui.components.PremiumGateCard
 import com.example.ui.components.StitchCard
+import com.example.ui.components.SubscriptionStatusChip
 import com.example.ui.theme.MonFrigoTheme
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
     state: MonFrigoUiState,
+    subscriptionState: SubscriptionUiState,
     onBack: () -> Unit,
     onSaveProfile: (String, GoalType, Float, Float, Int, Gender, ActivityLevel) -> Unit,
     onToggleDarkMode: (Boolean) -> Unit,
     onUpdateNotifications: (Boolean, Int, Int) -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    onStartTrial: () -> Unit,
+    onOpenAdmin: () -> Unit,
     onSignOut: () -> Unit
 ) {
     BackHandler { onBack() }
@@ -185,37 +195,118 @@ fun ProfileScreen(
                 }
             }
 
-            // Live nutrition targets card
-            StitchCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Besoins journaliers calculés", style = MaterialTheme.typography.headlineSmall)
+            // Subscription summary card
+            StitchCard(
+                onClick = onOpenSubscriptions,
+                borderColor = if (subscriptionState.isPremium) MaterialTheme.colorScheme.primary else sem.cardBorder,
+                modifier = Modifier.fillMaxWidth().testTag("profile_subscription_card")
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(sem.primarySoft)
-                            .padding(vertical = 14.dp),
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(if (subscriptionState.isPremium) MaterialTheme.colorScheme.primary else sem.warningSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = "Abonnement",
+                            tint = if (subscriptionState.isPremium) MaterialTheme.colorScheme.onPrimary else sem.warning
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Mon abonnement", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = when {
+                                subscriptionState.isPremium -> "${subscriptionState.subscription.planName} · expire le ${MonetizationFormat.formatDate(subscriptionState.subscription.expiresAtMs)}"
+                                subscriptionState.activeOrder != null -> "Commande ${subscriptionState.activeOrder?.orderRef} : ${subscriptionState.activeOrder?.status?.label}"
+                                subscriptionState.canStartTrial -> "Gratuit · Essai 7 jours disponible"
+                                else -> "Version Gratuite permanente"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    SubscriptionStatusChip(
+                        status = subscriptionState.subscription.effectiveDisplayStatus(),
+                        isTrial = subscriptionState.subscription.isTrial
+                    )
+                }
+            }
+
+            // Admin Space card (ONLY shown for verified admin emails)
+            if (subscriptionState.isAdmin) {
+                StitchCard(
+                    onClick = onOpenAdmin,
+                    containerColor = sem.proteinSoft.copy(alpha = 0.65f),
+                    borderColor = sem.protein.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth().testTag("profile_admin_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(Icons.Rounded.AdminPanelSettings, contentDescription = "Espace Administrateur", tint = sem.protein)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Espace Administrateur", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = sem.protein)
+                            val pending = subscriptionState.allOrders.count { !it.status.isTerminal }
                             Text(
-                                text = "${previewTargets.calories}",
-                                style = MaterialTheme.typography.displayLarge,
-                                color = sem.primaryDeep
-                            )
-                            Text(
-                                text = "kcal / jour",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = sem.primaryDeep
+                                text = if (pending > 0) "$pending commande(s) en attente de traitement" else "Gérer commandes, tarifs, abonnés et logs",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
-                    MacroGauge(
-                        proteinG = previewTargets.proteinsG.toDouble(),
-                        carbsG = previewTargets.carbsG.toDouble(),
-                        fatG = previewTargets.fatsG.toDouble()
-                    )
                 }
+            }
+
+            // Live nutrition targets card (detailed macros gated by Premium)
+            if (subscriptionState.isPremium) {
+                StitchCard {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Besoins journaliers calculés", style = MaterialTheme.typography.headlineSmall)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(sem.primarySoft)
+                                .padding(vertical = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "${previewTargets.calories}",
+                                    style = MaterialTheme.typography.displayLarge,
+                                    color = sem.primaryDeep
+                                )
+                                Text(
+                                    text = "kcal / jour",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = sem.primaryDeep
+                                )
+                            }
+                        }
+                        MacroGauge(
+                            proteinG = previewTargets.proteinsG.toDouble(),
+                            carbsG = previewTargets.carbsG.toDouble(),
+                            fatG = previewTargets.fatsG.toDouble()
+                        )
+                    }
+                }
+            } else {
+                PremiumGateCard(
+                    title = "Objectifs & Macros détaillés",
+                    description = "Débloquez le calcul personnalisé de vos calories, protéines, glucides et lipides quotidiens avec Premium.",
+                    canStartTrial = subscriptionState.canStartTrial,
+                    onOpenSubscriptions = onOpenSubscriptions,
+                    onStartTrial = onStartTrial
+                )
             }
 
             // Editable profile & metrics
